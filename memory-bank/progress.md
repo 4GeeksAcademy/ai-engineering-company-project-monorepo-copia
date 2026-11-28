@@ -100,3 +100,11 @@
 - `.env` antiguo de `42eb0ba` aceptado por el desarrollador (sin reescribir historial).
 - Eliminado `docs/confirmacion_healthcore.pdf` (documento ficticio, no es aprobación).
 - Sección "Alcance y seguridad" de `services/api/README.md` corregida: sin aprobación de Cumplimiento registrada y HTTPS no implementado.
+
+### 28 Nov 2026 — PR #3 (AUTH-01): README del backend y merge con main
+- Motivo del rechazo del profesor: "Hace falta el README en el backend para saber como ejecutarlo, no hay instrucciones de ningun tipo".
+- `services/api/README.md` reescrito: instrucciones completas de instalacion (`uv sync`), configuracion obligatoria de `SECRET_KEY` en `.env`, `uv run python init_db.py`, `uv run seed`, arranque con `uv run uvicorn main:app --reload`, tabla de endpoints con su proteccion, ejemplos curl (registro, login, /auth/me, 401 sin token) y tests. Se documentan las dos APIs del directorio (proveedores con auth en la raiz; incidencias en `src/api/`).
+- Merge de `main` (`6879d25`) en `feature/auth-api` resolviendo 5 conflictos: `.gitignore` (version completa de main + `.vscode/`), `services/api/.env.example` (conserva SECRET_KEY/ALGORITHM/ACCESS_TOKEN_EXPIRE_MINUTES), `main.py` (mensaje unico + bloque `__main__`), `pyproject.toml` (deps de auth: python-jose, python-dotenv, libpass[bcrypt], python-multipart>=0.0.9) y `uv.lock` regenerado con `uv lock`.
+- `.venv` local sincronizado con `uv sync`; `libpass` confirmado como alias oficial de `passlib` (el import `passlib.hash` funciona).
+- Verificacion: sintaxis OK (`compileall`), 15/15 tests con `PYTHONUTF8=1` (1 fallo preexistente en `main` por codificacion cp1252 de Windows, no relacionado), servidor real en puerto 8123: `/docs` 200, `/auth/login` y `/suppliers` sin token 401; flujo end-to-end OK (crear usuario 201, login 200, /auth/me 200 con token y 401 sin el, /users como user 403).
+- `db.json` y `scripts/incidents-HEALTHCORE.csv` (renombrado a `incidents-healthcore.csv`) fuera del tracking donde correspondia; archivos locales conservados.

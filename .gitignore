@@ -30,6 +30,9 @@ db.json
 results.csv
 resultados_guardados.csv
 
+# Editores
+.vscode/
+
 # SO
 .DS_Store
 Thumbs.db
