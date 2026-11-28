@@ -1,5 +1,38 @@
-.env
-**/.env
+# Dependencias
+node_modules/
+
+# Python
 __pycache__/
 *.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Next.js / frontend
+.next/
+out/
+build/
+dist/
+
+# Entorno y secretos
+.env
+.env.local
+
+# Logs
+*.log
+audit.log
+
+# Bases de datos locales
+healthcore_db.json
+db.json
+
+# Resultados de análisis
+results.csv
+resultados_guardados.csv
+
+# Editores
 .vscode/
+
+# SO
+.DS_Store
+Thumbs.db

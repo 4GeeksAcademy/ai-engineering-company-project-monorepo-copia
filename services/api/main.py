@@ -1,3 +1,4 @@
+import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from routes.auth import router as auth_router
@@ -11,7 +12,7 @@ app = FastAPI(title="HealthCore Supplier Directory API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -30,3 +31,7 @@ def initialize_database_on_startup():
 @app.get("/")
 def root():
     return {"message": "API de Proveedores HealthCore funcionando"}
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)

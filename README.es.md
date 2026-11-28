@@ -9,6 +9,39 @@ _These instructions are also available in [English](./README.md)._
 
 ---
 
+## 🏥 Directorio de Proveedores HealthCore — Instrucciones de ejecución
+
+Este proyecto implementa el directorio de proveedores para la red de clínicas HealthCore. A continuación se detalla cómo ejecutar tanto el backend como el frontend.
+
+### ⚙️ Requisitos previos
+- Python 3.10+ y [uv](https://github.com/astral-sh/uv) instalado.
+- Node.js 18+ y npm instalados.
+
+### 1. Backend (FastAPI + TinyDB)
+Desde la raíz del repositorio, ejecuta:
+
+```bash
+# Instalar dependencias, poblar la base de datos e iniciar la API
+cd services/api
+uv sync
+uv run seed
+uv run fastapi dev main.py
+```
+
+El comando de seed es idempotente: no duplica los datos si la base ya contiene los 15 proveedores.
+La API estará disponible en `http://localhost:8000`; la documentación interactiva está en `http://localhost:8000/docs`.
+
+### 2. Frontend (Next.js)
+En otra terminal, desde la raíz del repositorio, ejecuta:
+
+```bash
+cd uis/backoffice
+npm install
+npm run dev
+```
+
+El frontend estará disponible en `http://localhost:3000`. Mantén la API en ejecución en el puerto `8000`. El frontend usa `NEXT_PUBLIC_API_URL`, cuyo valor predeterminado es `http://localhost:8000`; CORS está habilitado.
+
 ## Propósito
 
 Este repositorio es la **plantilla de inicio** para los proyectos transversales. Trabajarás con escenarios de empresas reales (Brasaland, TrackFlow, Nexova) construyendo entregables que se corresponden con los hitos del curso (Web, Programación, Backend, Telemetría, RAG, Agentes, Workflows, Tiempo real).

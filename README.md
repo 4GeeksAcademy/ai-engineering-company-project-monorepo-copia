@@ -8,7 +8,38 @@ _Base template for transversal projects in the AI Engineering Career Program —
 _Estas instrucciones tambien estan disponibles en [espanol](./README.es.md)._
 
 ---
+## 🏥 HealthCore Supplier Directory — Execution Instructions
 
+This project implements the supplier directory for the HealthCore clinic network. Below are the details on how to run both the backend and the frontend.
+
+### ⚙️ Prerequisites
+- Python 3.10+ and [uv](https://github.com/astral-sh/uv) installed.
+- Node.js 18+ and npm installed.
+
+### 1. Backend (FastAPI + TinyDB)
+From the repository root, run:
+
+```bash
+# Install backend dependencies, seed the database, and start the API
+cd services/api
+uv sync
+uv run seed
+uv run fastapi dev main.py
+```
+
+The seed command is idempotent: it does not add duplicates when the database already contains the 15 suppliers.
+The API runs at `http://localhost:8000`; interactive documentation is available at `http://localhost:8000/docs`.
+
+### 2. Frontend (Next.js)
+In a separate terminal, from the repository root, run:
+
+```bash
+cd uis/backoffice
+npm install
+npm run dev
+```
+
+The frontend runs at `http://localhost:3000`. Keep the API running on port `8000`. The frontend reads `NEXT_PUBLIC_API_URL`, which defaults to `http://localhost:8000`; CORS is enabled.
 ## Purpose
 
 This repository is the **starter template** for transversal projects. You will work on real company scenarios (Brasaland, TrackFlow, Nexova), building deliverables that map to course milestones (Web, Programming, Backend, Telemetry, RAG, Agents, Workflows, Real-time).
@@ -374,3 +405,9 @@ This template was built as part of the 4Geeks Academy AI Engineering Career Prog
 You can find other templates and resources like this at the [4Geeks Academy GitHub page](https://github.com/4geeksacademy).
 
 _This template is maintained by 4Geeks Academy for the AI Engineering track. For exclusive use in the programme._
+
+## Validar y ejecutar el código TypeScript
+
+- Revisar tipos: `npm run typecheck`
+- Ejecutar el demo: `npx tsx src/demo.ts`
+\n# PR Check Mon Nov 23 19:37:38 UTC 2026
