@@ -32,6 +32,31 @@ def create_access_token(subject: str | int, expires_delta: Optional[timedelta] =
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
+def create_password_reset_token(user_id: int) -> str:
+    """Crea un JWT de un solo uso para reset de contraseña (válido 1 hora)."""
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    payload: dict[str, Any] = {
+        "sub": str(user_id),
+        "exp": expires_at,
+        "purpose": "reset",
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def verify_password_reset_token(token: str) -> Optional[int]:
+    """Verifica un token JWT de reset. Retorna user_id si es válido, None si no."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("purpose") != "reset":
+            return None
+        subject = payload.get("sub")
+        if not isinstance(subject, str) or not subject.isdecimal():
+            return None
+        return int(subject)
+    except (JWTError, ValueError, TypeError):
+        return None
+
+
 async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict[str, Any]:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
