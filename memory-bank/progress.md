@@ -133,7 +133,7 @@ Implementación del flujo de reseteo de contraseña en 3 endpoints + tests + fro
 
 ### Archivos modificados
 
-- `services/api/security.py` — Nuevas funciones: `create_password_reset_token()`, `verify_password_reset_token()`, `hash_password()`, `verify_password()` (refactor de `bcrypt()`). Token JWT con `purpose="reset"` y expiración de 1 hora.
+- `services/api/security.py` — Nuevas funciones: `create_password_reset_token()`, `verify_password_reset_token()`, `hash_password()`, `verify_password()` (refactor de `bcrypt()`). Token JWT con `purpose="reset"` y expiración de 30 minutos.
 - `services/api/routes/auth.py` — Nuevos endpoints: `POST /auth/forgot-password` (consulta usuario por email, genera token, envía email vía Resend, siempre responde 200 por seguridad), `POST /auth/reset-password` (valida token + new_password ≥8 chars, actualiza hash), `POST /auth/change-password` (requiere token Bearer + old_password + new_password).
 - `services/api/routes/suppliers.py` — Arreglo: `oauth2_scheme` ahora importado de `security.py` en vez de redefinido.
 - `services/api/main.py` — Añadido `logging.basicConfig(level=logging.INFO)` para visibilidad de logs de email_service.

@@ -33,8 +33,8 @@ def create_access_token(subject: str | int, expires_delta: Optional[timedelta] =
 
 
 def create_password_reset_token(user_id: int) -> str:
-    """Crea un JWT de un solo uso para reset de contraseña (válido 1 hora)."""
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    """Crea un JWT de un solo uso para reset de contraseña (válido 30 minutos)."""
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=30)
     payload: dict[str, Any] = {
         "sub": str(user_id),
         "exp": expires_at,
