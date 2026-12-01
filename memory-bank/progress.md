@@ -3,6 +3,7 @@
 ## Fecha: 27 de Noviembre, 2026
 
 ### Completado
+
 - Limpieza de archivos indebidos en el monorepo (commit `076f1c2` y siguientes):
   - Removidos del tracking 12 archivos generados: `services/api/__pycache__/*.pyc` (6) y `services/api/healthcore_suppliers_api.egg-info/*` (6). Siguen en disco, fuera de Git.
   - `.gitignore` raíz reescrito completo: `node_modules/`, `__pycache__/`, `*.pyc`, `.venv/`, `*.egg-info/`, `.next/`, `build/`, `dist/`, `.env`, logs, `.DS_Store`. Se eliminaron líneas duplicadas y un carácter corrupto ("anǭlisis").
@@ -13,11 +14,13 @@
 - Decisión: **no reescribir historial** para purgar los ~598 blobs de `node_modules` heredados del upstream. Repo de 15 MiB (límite GitHub 1 GB); el `--force push` rompería clones, Codespaces y ramas abiertas. Reevaluar si el repo supera ~500 MB.
 
 ### Pendiente
+
 - Validar y confirmar los commits con el desarrollador (hecho: aprobación "sí" del desarrollador para db.json + .env.example).
 
 ## Fecha: 18 de Noviembre, 2026
 
 ### Completado
+
 - Análisis de incidencias compartido en `services/api/src/api/incidents/analysis.py`, usado por la CLI `scripts/analyze.py` y por la API FastAPI.
 - Rutas FastAPI `POST /api/incidents/analyze` y `GET /api/incidents/results/export`; exportan solo métricas agregadas.
 - Retirados `services/api/app.py` (Flask) y `uis/backoffice/app.py` (Streamlit); nuevo frontend Next.js en `uis/backoffice`.
@@ -26,12 +29,14 @@
 - README de la API actualizado con alcance, datos de prueba y exportación.
 
 ### Pendiente
+
 - Confirmar catálogo de categorías y valores de referencia del briefing.
 - Validar y confirmar el commit con el desarrollador.
 
 ## Fecha: 17 de Noviembre, 2026
 
 ### ✅ Completado en esta sesión
+
 - ✓ Configuración de memoria del agente (memory-bank/) — 3 archivos documentados
   - `projectbrief.md` — Descripción de HealthCore y su contexto de negocio
   - `techContext.md` — Stack tecnológico y estructura del monorepo
@@ -53,6 +58,7 @@
   - Integrada con el flujo de AGENTS.md
 
 ### 📋 Estado de Requisitos
+
 - [x] memory-bank/ con 3 archivos (projectbrief, techContext, progress)
 - [x] AGENTS.md con 4 pasos de commit documentados
 - [x] .agents/rules/ con al menos 2 reglas + alcance de aplicación
@@ -61,6 +67,7 @@
 - [x] Sin carpetas de app paralelas creadas
 
 ### 🎯 Próximos Pasos
+
 - Crear PR hacia main desde feature/agent-memory-bank
 - Incluir enlace a AGENTS.md en descripción de PR
 - Completar review y merge a main
@@ -69,6 +76,7 @@
 ## Fecha: 18 de Noviembre, 2026 (rama feature/agent-memory-bank-v2)
 
 ### Completado
+
 - Controles de seguridad aprobados por el desarrollador, implementados en `services/api`:
   - `/api/incidents/analyze` y `/api/incidents/results/export` exigen token JWT Bearer (401 sin token).
   - Módulo `core/audit.py`: escribe `audit.log` (JSON por línea) con login, análisis y exportación; sin contraseñas, tokens ni contenido de CSV.
@@ -82,13 +90,16 @@
 - Prueba end-to-end del login a través de la reescritura de Next.js: 200 con credenciales válidas, 401 con inválidas, análisis y exportación 200 con token, 401 sin token. Las reescrituras se fijan al compilar (`next build`), por lo que `HEALTHCORE_API_URL` debe estar definido en el build.
 
 ### Decisiones
+
 - Roles: `admin` y `user` acceden a incidencias y registros; basta con token válido (sin autorización por rol adicional).
 - Catálogo: sin catálogo oficial; se mantienen las 5 categorías actuales.
 
 ### Pendiente
+
 - HTTPS/transporte: pendiente hasta el despliegue y la aprobación de Cumplimiento.
 
 ### Hecho después (mismo día)
+
 - HTTPS documentado como requisito explícito en `services/api/README.md` y `docs/ARQUITECTURA_PROPUESTA.md` (punto 5 de decisiones técnicas).
 - `services/api/.env` y `services/api/db.json` dejan de estar en Git (ya estaban en `.gitignore`); se conservan en local. `SECRET_KEY` rotada (la anterior estaba versionada).
 - Restaurados los `.pyc` trackeados que Python modificaba.
@@ -102,9 +113,50 @@
 - Sección "Alcance y seguridad" de `services/api/README.md` corregida: sin aprobación de Cumplimiento registrada y HTTPS no implementado.
 
 ### 28 Nov 2026 — PR #3 (AUTH-01): README del backend y merge con main
+
 - Motivo del rechazo del profesor: "Hace falta el README en el backend para saber como ejecutarlo, no hay instrucciones de ningun tipo".
 - `services/api/README.md` reescrito: instrucciones completas de instalacion (`uv sync`), configuracion obligatoria de `SECRET_KEY` en `.env`, `uv run python init_db.py`, `uv run seed`, arranque con `uv run uvicorn main:app --reload`, tabla de endpoints con su proteccion, ejemplos curl (registro, login, /auth/me, 401 sin token) y tests. Se documentan las dos APIs del directorio (proveedores con auth en la raiz; incidencias en `src/api/`).
 - Merge de `main` (`6879d25`) en `feature/auth-api` resolviendo 5 conflictos: `.gitignore` (version completa de main + `.vscode/`), `services/api/.env.example` (conserva SECRET_KEY/ALGORITHM/ACCESS_TOKEN_EXPIRE_MINUTES), `main.py` (mensaje unico + bloque `__main__`), `pyproject.toml` (deps de auth: python-jose, python-dotenv, libpass[bcrypt], python-multipart>=0.0.9) y `uv.lock` regenerado con `uv lock`.
 - `.venv` local sincronizado con `uv sync`; `libpass` confirmado como alias oficial de `passlib` (el import `passlib.hash` funciona).
 - Verificacion: sintaxis OK (`compileall`), 15/15 tests con `PYTHONUTF8=1` (1 fallo preexistente en `main` por codificacion cp1252 de Windows, no relacionado), servidor real en puerto 8123: `/docs` 200, `/auth/login` y `/suppliers` sin token 401; flujo end-to-end OK (crear usuario 201, login 200, /auth/me 200 con token y 401 sin el, /users como user 403).
 - `db.json` y `scripts/incidents-HEALTHCORE.csv` (renombrado a `incidents-healthcore.csv`) fuera del tracking donde correspondia; archivos locales conservados.
+
+## 30 Nov 2026 — AUTH-03: Password reset (forgot/reset/change) completo
+
+### Resumen del flujo completo
+
+Implementación del flujo de reseteo de contraseña en 3 endpoints + tests + frontend + correo real vía Resend.
+
+### Archivos nuevos
+
+- `services/api/tests/test_auth.py` — Tests unitarios (10/10): forgot-password (3), reset-password (4), change-password (3). Usa setUp/tearDown con db.json real.
+
+### Archivos modificados
+
+- `services/api/security.py` — Nuevas funciones: `create_password_reset_token()`, `verify_password_reset_token()`, `hash_password()`, `verify_password()` (refactor de `bcrypt()`). Token JWT con `purpose="reset"` y expiración de 30 minutos.
+- `services/api/routes/auth.py` — Nuevos endpoints: `POST /auth/forgot-password` (consulta usuario por email, genera token, envía email vía Resend, siempre responde 200 por seguridad), `POST /auth/reset-password` (valida token + new_password ≥8 chars, actualiza hash), `POST /auth/change-password` (requiere token Bearer + old_password + new_password).
+- `services/api/routes/suppliers.py` — Arreglo: `oauth2_scheme` ahora importado de `security.py` en vez de redefinido.
+- `services/api/main.py` — Añadido `logging.basicConfig(level=logging.INFO)` para visibilidad de logs de email_service.
+- `services/api/email_service.py` — Nuevo servicio: `send_password_reset_email()` con enlace al frontend (`FRONTEND_URL`) vía Resend. Logs de éxito/error.
+- `services/api/README.md` — Tabla de env vars (RESEND_API_KEY, FRONTEND_URL), tabla de endpoints (añadidos 3), documentación detallada de cada endpoint con schemas, guía "Cómo probar el flujo de reseteo" con ejemplos curl.
+- `services/api/db.json` — Usuario `tatianavegahumada@gmail.com` añadido para pruebas reales.
+- `uis/backoffice/next.config.ts` — Rewrites reordenadas: `/api/auth/:path* → /auth/:path*`, `/api/suppliers/:path* → /suppliers/:path*` (específicas antes que `/api/:path*`).
+- `uis/backoffice/app/auth/login/page.tsx` — API_URL default cambiado de `http://localhost:8000` a `""`, fetch cambió de `/auth/login` a `/api/auth/login`.
+- `uis/backoffice/app/auth/forgot-password/page.tsx` — API_URL → `""`, fetch → `/api/auth/forgot-password`.
+- `uis/backoffice/app/auth/reset-password/page.tsx` — API_URL → `""`, fetch → `/api/auth/reset-password`.
+- `uis/backoffice/app/auth/change-password/page.tsx` — API_URL → `""`, fetch → `/api/auth/change-password`.
+- `uis/backoffice/src/app/page.tsx` — API_URL → `""`, fetch → `/api/suppliers` en 3 lugares.
+
+### Estado
+
+- ✅ Tests unitarios: 10/10 pasando (forgot-password: existing→200, nonexistent→200, same shape. reset-password: garbage→400, empty→400, short→422, token stored→checks exp. change-password: wrong→400, no auth→401, success→200).
+- ✅ compileall: exit code 0, sin errores.
+- ✅ Curl end-to-end: 9 pruebas (a-i) verificadas manualmente desde terminal.
+- ✅ README.md actualizado.
+- ✅ Build Next.js: `npx next build` compilado sin errores (7 static pages).
+- ✅ Correo real vía Resend: forgot-password → Resend respondió 200 → email entregado a `tatianavegahumada@gmail.com`.
+- ✅ Frontend "Failed to fetch" diagnosticado y corregido: API_URL defaults → `""` (rutas relativas), rewrites en next.config.ts con orden correcto.
+- ✅ Next.js proxy verificado: `POST /api/auth/login` (200), `POST /api/auth/reset-password` (400), `GET /api/suppliers` (401) — todos llegan al backend.
+- Backend (uvicorn) corriendo en puerto 8000.
+- Frontend (Next.js dev) corriendo en puerto 3000.
+- Pendiente: commit a feature/password-reset.

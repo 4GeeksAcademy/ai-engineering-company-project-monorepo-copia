@@ -2,7 +2,7 @@
 
 Este directorio contiene **dos APIs FastAPI**:
 
-1. **API de Proveedores con autenticación** (`main.py`, raíz de este directorio) — proyecto *Securing the API: Authentication and Route Restriction in FastAPI* (AUTH-01).
+1. **API de Proveedores con autenticación** (`main.py`, raíz de este directorio) — proyecto _Securing the API: Authentication and Route Restriction in FastAPI_ (AUTH-01).
 2. **API de análisis de incidencias** (`src/api/`) — proyecto de análisis de incidencias.
 
 ---
@@ -25,7 +25,7 @@ cd services/api
 uv sync
 ```
 
-### Configurar la variable secreta (obligatorio)
+### Configurar las variables de entorno (obligatorio)
 
 La API **no arranca sin `SECRET_KEY`**. Copia la plantilla y genera tu propia clave:
 
@@ -40,6 +40,8 @@ Pega el valor generado como `SECRET_KEY` en el archivo `services/api/.env` (sin 
 SECRET_KEY=<el valor generado>
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
+RESEND_API_KEY=<tu API key de Resend>
+FRONTEND_URL=http://localhost:3000
 ```
 
 El archivo `.env` está en `.gitignore` y **nunca se sube a GitHub**. Si intentas arrancar sin él, la API responde con:
@@ -47,6 +49,13 @@ El archivo `.env` está en `.gitignore` y **nunca se sube a GitHub**. Si intenta
 ```
 RuntimeError: Configura SECRET_KEY en services/api/.env o en las variables de entorno antes de iniciar la API.
 ```
+
+#### Variables de entorno adicionales
+
+| Variable         | Obligatoria | Defecto                 | Descripción                                                                                                                                                        |
+| ---------------- | ----------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RESEND_API_KEY` | No          | —                       | API key de Resend para envío de correos electrónicos. Si no se configura, los enlaces de reseteo se muestran solo en los logs del servidor (útil para desarrollo). |
+| `FRONTEND_URL`   | No          | `http://localhost:3000` | URL base del frontend. Se usa para construir el enlace de reseteo que se envía por email.                                                                          |
 
 ### Inicializar la base de datos
 
@@ -73,18 +82,128 @@ uv run uvicorn main:app --reload
 
 ### Endpoints
 
-| Método | Ruta | Auth | Descripción |
-| --- | --- | --- | --- |
-| `POST` | `/auth/login` | No | Devuelve un `access_token` JWT (form: `username`, `password`) |
-| `GET` | `/auth/me` | Sí | Datos del usuario autenticado |
-| `POST` | `/users` | No | Registra un usuario nuevo |
-| `GET` | `/users` | Sí (solo `admin`) | Lista usuarios |
-| `GET/PUT` | `/users/{user_id}` | Sí (propio o `admin`) | Lee/actualiza un usuario |
-| `GET/PUT` | `/profiles/me` | Sí | Lee/actualiza el perfil propio |
-| `GET/POST` | `/suppliers` | Sí | Lista/crea proveedores |
-| `GET/PATCH/DELETE` | `/suppliers/{supplier_id}` | Sí | Consulta, actualiza o borra un proveedor |
+| Método             | Ruta                       | Auth                  | Descripción                                                             |
+| ------------------ | -------------------------- | --------------------- | ----------------------------------------------------------------------- |
+| `POST`             | `/auth/login`              | No                    | Devuelve un `access_token` JWT (form: `username`, `password`)           |
+| `GET`              | `/auth/me`                 | Sí                    | Datos del usuario autenticado                                           |
+| `POST`             | `/auth/forgot-password`    | No                    | Solicita enlace de reseteo. Siempre `200` (misma respuesta exista o no) |
+| `POST`             | `/auth/reset-password`     | No                    | Cambia contraseña con token de un solo uso recibido por email           |
+| `POST`             | `/auth/change-password`    | Sí                    | Cambia contraseña estando autenticado (requiere contraseña actual)      |
+| `POST`             | `/users`                   | No                    | Registra un usuario nuevo                                               |
+| `GET`              | `/users`                   | Sí (solo `admin`)     | Lista usuarios                                                          |
+| `GET/PUT`          | `/users/{user_id}`         | Sí (propio o `admin`) | Lee/actualiza un usuario                                                |
+| `GET/PUT`          | `/profiles/me`             | Sí                    | Lee/actualiza el perfil propio                                          |
+| `GET/POST`         | `/suppliers`               | Sí                    | Lista/crea proveedores                                                  |
+| `GET/PATCH/DELETE` | `/suppliers/{supplier_id}` | Sí                    | Consulta, actualiza o borra un proveedor                                |
 
 **Restricción de rutas:** todas las rutas de `/suppliers`, `/profiles` y el acceso a usuarios exigen cabecera `Authorization: Bearer <token>`; sin token responden `401`, y un usuario sin rol `admin` recibe `403` al listar usuarios.
+
+### Endpoints de reseteo de contraseña (AUTH-03)
+
+#### `POST /auth/forgot-password`
+
+Solicita un enlace de reseteo de contraseña. Por seguridad, **siempre responde `200`** con el mismo mensaje, exista o no el email.
+
+**Request:**
+
+```json
+{
+  "email": "usuario@healthcore.com"
+}
+```
+
+**Response `200`:**
+
+```json
+{
+  "message": "Si el email existe, recibirás un enlace de recuperación"
+}
+```
+
+**Comportamiento:** Si el email existe, se genera un token JWT de un solo uso (válido 30 min) y se envía por email vía Resend. Si `RESEND_API_KEY` no está configurada, el enlace se muestra en los logs del servidor. Si el email no existe, no se realiza ninguna acción adicional.
+
+#### `POST /auth/reset-password`
+
+Cambia la contraseña usando un token de un solo uso recibido por email.
+
+**Request:**
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIs...",
+  "new_password": "MiNuevaP@ss1"
+}
+```
+
+**Response `200` (éxito):**
+
+```json
+{
+  "message": "Contraseña restablecida correctamente"
+}
+```
+
+**Response `400` (token inválido, expirado o ya usado):**
+
+```json
+{
+  "detail": "Enlace inválido o expirado"
+}
+```
+
+**Response `422` (validación):** Cuando `new_password` tiene menos de 8 caracteres.
+
+**Reglas de validación:**
+
+- `token`: string, obligatorio
+- `new_password`: string, entre 8 y 128 caracteres
+- El token es de **un solo uso**: usarlo dos veces devuelve `400`
+- El token expira a los 30 minutos de haberse generado
+
+#### `POST /auth/change-password`
+
+Cambia la contraseña estando autenticado. Requiere la contraseña actual.
+
+**Request:**
+
+```json
+{
+  "current_password": "MiActualP@ss1",
+  "new_password": "MiNuevaP@ss1"
+}
+```
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Response `200` (éxito):**
+
+```json
+{
+  "message": "Contraseña actualizada correctamente"
+}
+```
+
+**Response `400` (contraseña actual incorrecta):**
+
+```json
+{
+  "detail": "La contraseña actual no es correcta"
+}
+```
+
+**Response `401` (sin token o token inválido):** FastAPI devuelve `401` automáticamente.
+
+### Cómo probar el flujo de reseteo
+
+1. Asegúrate de tener un usuario registrado (ver ejemplo con curl abajo).
+2. Solicita el reseteo: `POST /auth/forgot-password` con el email del usuario.
+3. Si `RESEND_API_KEY` no está configurada, busca en los logs del servidor una línea como:
+   ```
+   Resend respondió 403 al enviar email a usuario@healthcore.com. Link: http://localhost:3000/auth/reset-password?token=TOKEN_JWT
+   ```
+4. Copia el token JWT de esa URL y úsalo en `POST /auth/reset-password`.
+5. Inicia sesión con la nueva contraseña en `POST /auth/login`.
+6. Verifica que usar el **mismo token** otra vez devuelve `400` (one-time use).
 
 ### Ejemplo de uso con curl
 
@@ -104,6 +223,22 @@ curl http://127.0.0.1:8000/auth/me \
 
 # 4. Sin token -> 401 Unauthorized
 curl -i http://127.0.0.1:8000/suppliers
+
+# 5. Solicitar reseteo de contraseña (siempre 200)
+curl -X POST http://127.0.0.1:8000/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ana@healthcore.com"}'
+
+# 6. Cambiar contraseña estando autenticado
+curl -X POST http://127.0.0.1:8000/auth/change-password \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <TU_TOKEN>" \
+  -d '{"current_password":"Secreta123!","new_password":"MiNuevaP@ss1"}'
+
+# 7. Resetear contraseña con token (obtenido del email o logs)
+curl -X POST http://127.0.0.1:8000/auth/reset-password \
+  -H "Content-Type: application/json" \
+  -d '{"token":"<TOKEN_DEL_EMAIL>","new_password":"MiNuevaP@ss1"}'
 ```
 
 ### Tests
