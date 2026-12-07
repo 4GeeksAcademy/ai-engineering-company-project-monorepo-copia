@@ -2,7 +2,7 @@
 
 Este directorio contiene **dos APIs FastAPI**:
 
-1. **API de Proveedores con autenticación** (`main.py`, raíz de este directorio) — proyecto *Securing the API: Authentication and Route Restriction in FastAPI* (AUTH-01).
+1. **API de Proveedores con autenticación** (`main.py`, raíz de este directorio) — proyecto _Securing the API: Authentication and Route Restriction in FastAPI_ (AUTH-01).
 2. **API de análisis de incidencias** (`src/api/`) — proyecto de análisis de incidencias.
 
 ---
@@ -59,7 +59,7 @@ Esto crea localmente `db.json` con las tablas `suppliers`, `users` y `profiles`.
 Para cargar los 15 proveedores de ejemplo:
 
 ```bash
-uv run seed
+uv run seed.py
 ```
 
 ### Arrancar el servidor
@@ -73,16 +73,16 @@ uv run uvicorn main:app --reload
 
 ### Endpoints
 
-| Método | Ruta | Auth | Descripción |
-| --- | --- | --- | --- |
-| `POST` | `/auth/login` | No | Devuelve un `access_token` JWT (form: `username`, `password`) |
-| `GET` | `/auth/me` | Sí | Datos del usuario autenticado |
-| `POST` | `/users` | No | Registra un usuario nuevo |
-| `GET` | `/users` | Sí (solo `admin`) | Lista usuarios |
-| `GET/PUT` | `/users/{user_id}` | Sí (propio o `admin`) | Lee/actualiza un usuario |
-| `GET/PUT` | `/profiles/me` | Sí | Lee/actualiza el perfil propio |
-| `GET/POST` | `/suppliers` | Sí | Lista/crea proveedores |
-| `GET/PATCH/DELETE` | `/suppliers/{supplier_id}` | Sí | Consulta, actualiza o borra un proveedor |
+| Método             | Ruta                       | Auth                  | Descripción                                                   |
+| ------------------ | -------------------------- | --------------------- | ------------------------------------------------------------- |
+| `POST`             | `/auth/login`              | No                    | Devuelve un `access_token` JWT (form: `username`, `password`) |
+| `GET`              | `/auth/me`                 | Sí                    | Datos del usuario autenticado                                 |
+| `POST`             | `/users`                   | No                    | Registra un usuario nuevo                                     |
+| `GET`              | `/users`                   | Sí (solo `admin`)     | Lista usuarios                                                |
+| `GET/PUT`          | `/users/{user_id}`         | Sí (propio o `admin`) | Lee/actualiza un usuario                                      |
+| `GET/PUT`          | `/profiles/me`             | Sí                    | Lee/actualiza el perfil propio                                |
+| `GET/POST`         | `/suppliers`               | Sí                    | Lista/crea proveedores                                        |
+| `GET/PATCH/DELETE` | `/suppliers/{supplier_id}` | Sí                    | Consulta, actualiza o borra un proveedor                      |
 
 **Restricción de rutas:** todas las rutas de `/suppliers`, `/profiles` y el acceso a usuarios exigen cabecera `Authorization: Bearer <token>`; sin token responden `401`, y un usuario sin rol `admin` recibe `403` al listar usuarios.
 
