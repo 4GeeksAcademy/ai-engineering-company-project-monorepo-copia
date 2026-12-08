@@ -140,6 +140,124 @@ td:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
   .privacy-note { grid-column: 1 / -1; }
 }
 
+/* ── Top navigation ── */
+.topnav { display: flex; gap: 4px; align-items: center; margin-left: auto; }
+.topnav-link {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px;
+  padding: 0 12px; border: 1px solid transparent; border-radius: 4px;
+  color: var(--muted); background: transparent;
+  font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.topnav-link:hover { border-color: #c3d2ca; color: var(--ink); background: rgba(255,255,255,.7); }
+.topnav-link[aria-current="page"] { border-color: #b9c9bd; color: var(--green); background: var(--green-soft); }
+
+/* ── Dashboard cards ── */
+.dashboard-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px;
+  padding-bottom: 40px;
+}
+.dashboard-card {
+  display: flex; flex-direction: column; gap: 8px;
+  min-height: 100px; padding: 22px 20px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--white); text-decoration: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.dashboard-card:hover { border-color: var(--green); box-shadow: 0 0 0 3px rgba(23,111,94,.12); }
+.dashboard-card strong { font-size: 18px; font-weight: 700; }
+.dashboard-card small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+
+/* ── Incident form ── */
+.form-panel { max-width: 640px; padding: 24px; border: 1px solid var(--line); background: var(--white); }
+.form-panel h2 { margin: 0 0 9px; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-size: 25px; font-weight: 500; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.form-field { display: flex; flex-direction: column; gap: 5px; }
+.form-field label { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.form-field input, .form-field select, .form-field textarea {
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--white); color: var(--ink); font-size: 13px;
+}
+.form-field input:focus, .form-field select:focus, .form-field textarea:focus {
+  outline: none; border-color: var(--green); box-shadow: 0 0 0 2px rgba(23,111,94,.2);
+}
+.form-field textarea { min-height: 70px; resize: vertical; }
+.form-field select { min-height: 38px; }
+.form-field .field-hint { color: var(--muted); font-size: 10px; margin: 0; }
+.form-field.full-width { grid-column: 1 / -1; }
+.form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.secondary-button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px;
+  padding: 0 14px; border: 1px solid var(--line); border-radius: 4px;
+  color: var(--ink); background: var(--white);
+  font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.secondary-button:hover { border-color: #b9cfc5; background: #f2f8f4; }
+
+/* ── PHI warning banner ── */
+.phi-warning {
+  display: flex; align-items: center; gap: 12px; margin: 14px 0; padding: 12px 16px;
+  border: 1px solid var(--coral); border-radius: 4px; background: var(--coral-soft);
+}
+.phi-warning strong { font-size: 11px; }
+.phi-warning p { margin: 0; color: #72463c; font-size: 10px; line-height: 1.5; }
+
+/* ── Field-level validation errors ── */
+.has-error input,
+.has-error select,
+.has-error textarea {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 2px rgba(198,90,67,.25);
+}
+.field-error {
+  margin: 0;
+  color: var(--coral);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ── Branch highlight ── */
+.branch-highlight { border-left: 3px solid var(--gold); background: #fcf9f0; }
+.branch-highlight label { color: #9a7c34; }
+.branch-highlight .field-hint { color: #9a7c34; }
+
+/* ── Filter bar ── */
+.filter-bar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+  margin-bottom: 18px; padding: 16px 18px;
+  border: 1px solid var(--line); background: var(--white);
+}
+.filter-group { display: flex; flex-direction: column; gap: 4px; }
+.filter-group label { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.filter-group select { min-height: 34px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--white); font-size: 12px; }
+.filter-group select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 2px rgba(23,111,94,.2); }
+.filter-bar .primary-button { width: auto; min-height: 34px; margin-top: 0; padding: 0 14px; }
+
+/* ── Status badge ── */
+.status-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 8px; border-radius: 3px;
+  font-size: 10px; font-weight: 800; letter-spacing: .03em; white-space: nowrap;
+}
+.status-badge-open { color: #9a7c34; background: #fcf6e8; }
+.status-badge-in_progress { color: #176f5e; background: #e2f0e9; }
+.status-badge-resolved { color: #376450; background: #dce8df; }
+.status-badge-discarded { color: #8c392b; background: #fae9e3; }
+
+/* ── Inline status selector ── */
+.inline-status { display: inline-flex; align-items: center; gap: 6px; }
+.inline-status select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--white); font-size: 11px; }
+.inline-status button {
+  padding: 2px 8px; border: 1px solid var(--green); border-radius: 3px;
+  color: var(--white); background: var(--green); font-size: 10px; cursor: pointer;
+}
+.inline-status button:hover { background: #105b4d; }
+.inline-status .error-message { margin: 0; padding: 4px 8px; font-size: 10px; }
+
+/* ── Summary page ── */
+.summary-empty { text-align: center; padding: 40px 20px; }
+.summary-empty h2 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-size: 25px; font-weight: 500; margin-bottom: 8px; }
+.summary-empty p { color: var(--muted); font-size: 13px; }
+
 @media (max-width: 600px) {
   .workspace { width: calc(100% - 32px); }
   .topbar { height: 62px; }
@@ -161,4 +279,10 @@ td:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
   .export-link { padding: 0 9px; font-size: 10px; }
   .empty-state { min-height: 300px; padding: 22px; }
   .page-footer { flex-direction: column; gap: 7px; }
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .form-panel { padding: 18px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .filter-bar { flex-direction: column; align-items: stretch; }
+  .topnav { gap: 2px; }
+  .topnav-link { padding: 0 8px; font-size: 10px; }
 }
