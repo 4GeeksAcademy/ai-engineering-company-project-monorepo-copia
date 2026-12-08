@@ -1,172 +1,39 @@
-"""Incident analysis per scripts/incidents-BRIEFING.es.md; patient_id is only format-checked, never kept."""
+"""Incident analysis per scripts/incidents-BRIEFING.es.md; patient_id is only format-checked, never kept.
+
+Re-exports everything from healthcore_shared so existing imports in scripts/analyze.py,
+router.py and tests continue to work unmodified.
+"""
 
 import csv
 import io
-import re
+import sys
 from collections import Counter
-from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
 
+# ── Ensure the shared package is importable ──────────────────────
+_SHARED_PATH = Path(__file__).resolve(
+).parents[5] / "packages" / "shared" / "python"
+if str(_SHARED_PATH) not in sys.path:
+    sys.path.insert(0, str(_SHARED_PATH))
 
-REQUIRED_COLUMNS = (
-    "incident_id",
-    "date",
-    "clinic_id",
-    "country",
-    "category",
-    "description",
-    "status",
-    "patient_id",
+from healthcore_shared import (  # noqa: E402
+    _clean,
+    _parse_score,
+    _row_violations,
+    AnalysisResult,
+    CSVAnalysisError,
+    CSV_CATEGORIES as CATEGORIES,
+    CSV_STATUSES as STATUSES,
+    CLINIC_COUNTRY,
+    COUNTRIES,
+    EXTRA_RULES,
+    INVALID_RULES,
+    MIN_DESCRIPTION_LENGTH,
+    PATIENT_ID_PATTERN,
+    REQUIRED_COLUMNS,
+    SCORES,
+    SCORE_PATTERN,
 )
-CLINIC_COUNTRY = {
-    "US-TX-01": "US",
-    "US-TX-02": "US",
-    "US-TX-03": "US",
-    "US-FL-01": "US",
-    "US-FL-02": "US",
-    "US-FL-03": "US",
-    "US-GA-01": "US",
-    "US-GA-02": "US",
-    "US-GA-03": "US",
-    "UK-LON-01": "UK",
-    "UK-LON-02": "UK",
-    "UK-MAN-01": "UK",
-}
-COUNTRIES = ("US", "UK")
-CATEGORIES = ("APPOINTMENT", "BILLING", "CLINICAL_CARE", "ACCESSIBILITY", "ADMINISTRATIVE")
-STATUSES = ("OPEN", "CLOSED", "DISCARDED")
-SCORES = (1, 2, 3, 4, 5)
-MIN_DESCRIPTION_LENGTH = 5
-PATIENT_ID_PATTERN = re.compile(r"PAT-[0-9]{6}")
-SCORE_PATTERN = re.compile(r"[0-9]+")
-
-# Briefing rules, in report order.
-INVALID_RULES = (
-    "missing_clinic_id",
-    "country_mismatch",
-    "missing_category",
-    "empty_description",
-    "missing_patient_id",
-    "closed_without_score",
-    "score_out_of_range",
-)
-# Not in the briefing; only reported when they occur.
-EXTRA_RULES = ("unknown_status", "malformed_row")
-
-
-class CSVAnalysisError(ValueError):
-    """Raised when the CSV cannot be analyzed. Messages never contain cell values."""
-
-
-def _percentage(count: int, total: int) -> float:
-    return round(count * 100 / total, 1) if total else 0.0
-
-
-@dataclass(frozen=True)
-class AnalysisResult:
-    total_records: int
-    valid_records: int
-    invalid_records: int
-    invalid_by_rule: dict[str, int]
-    categories: dict[str, int]
-    statuses: dict[str, int]
-    countries: dict[str, int]
-    closed_cases: int
-    scored_cases: int
-    average_score: float | None
-    score_distribution: dict[int, int]
-
-    def to_dict(self) -> dict[str, Any]:
-        def breakdown(values: dict[str, int]) -> dict[str, dict[str, float]]:
-            return {
-                key: {"count": count, "percentage": _percentage(count, self.valid_records)}
-                for key, count in values.items()
-            }
-
-        return {
-            "total_records": self.total_records,
-            "valid_records": self.valid_records,
-            "invalid_records": self.invalid_records,
-            "invalid_by_rule": self.invalid_by_rule,
-            "categories": breakdown(self.categories),
-            "statuses": breakdown(self.statuses),
-            "countries": breakdown(self.countries),
-            "satisfaction": {
-                "closed_cases": self.closed_cases,
-                "scored_cases": self.scored_cases,
-                "average_score": self.average_score,
-                "score_distribution": {str(score): count for score, count in self.score_distribution.items()},
-            },
-        }
-
-    def to_csv(self) -> str:
-        output = io.StringIO(newline="")
-        writer = csv.writer(output)
-        writer.writerow(("metric", "value", "percentage"))
-        writer.writerow(("total_records", self.total_records, ""))
-        writer.writerow(("valid_records", self.valid_records, ""))
-        writer.writerow(("invalid_records", self.invalid_records, ""))
-        for rule, count in self.invalid_by_rule.items():
-            writer.writerow((f"invalid_{rule}", count, ""))
-        for prefix, values in (
-            ("category", self.categories),
-            ("status", self.statuses),
-            ("country", self.countries),
-        ):
-            for key, count in values.items():
-                writer.writerow((f"{prefix}_{key}", count, _percentage(count, self.valid_records)))
-        writer.writerow(("closed_cases", self.closed_cases, ""))
-        writer.writerow(("scored_cases", self.scored_cases, ""))
-        writer.writerow(("avg_satisfaction", "" if self.average_score is None else f"{self.average_score:.2f}", ""))
-        for score, count in self.score_distribution.items():
-            writer.writerow((f"score_{score}", count, ""))
-        return output.getvalue()
-
-
-def _clean(value: str | None) -> str:
-    return value.strip() if value is not None else ""
-
-
-def _parse_score(raw: str) -> int | None:
-    if not SCORE_PATTERN.fullmatch(raw):
-        return None
-    score = int(raw)
-    return score if score in SCORES else None
-
-
-def _row_violations(row: dict[Any, Any]) -> list[str]:
-    violations: list[str] = []
-    if None in row:
-        violations.append("malformed_row")
-
-    clinic_id = _clean(row.get("clinic_id"))
-    clinic_country = CLINIC_COUNTRY.get(clinic_id)
-    if clinic_country is None:
-        violations.append("missing_clinic_id")
-    elif _clean(row.get("country")) != clinic_country:
-        violations.append("country_mismatch")
-
-    if _clean(row.get("category")) not in CATEGORIES:
-        violations.append("missing_category")
-
-    if len(_clean(row.get("description"))) < MIN_DESCRIPTION_LENGTH:
-        violations.append("empty_description")
-
-    if not PATIENT_ID_PATTERN.fullmatch(_clean(row.get("patient_id"))):
-        violations.append("missing_patient_id")
-
-    status = _clean(row.get("status"))
-    if status not in STATUSES:
-        violations.append("unknown_status")
-
-    raw_score = _clean(row.get("satisfaction_score"))
-    if raw_score:
-        if _parse_score(raw_score) is None:
-            violations.append("score_out_of_range")
-    elif status == "CLOSED":
-        violations.append("closed_without_score")
-
-    return violations
 
 
 def analyze_csv(content: bytes | str) -> AnalysisResult:
@@ -174,7 +41,8 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
         try:
             text = content.decode("utf-8-sig")
         except UnicodeDecodeError:
-            raise CSVAnalysisError("El fichero debe estar codificado en UTF-8.") from None
+            raise CSVAnalysisError(
+                "El fichero debe estar codificado en UTF-8.") from None
     else:
         text = content.lstrip("\ufeff")
 
@@ -185,15 +53,19 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
     try:
         headers = reader.fieldnames
     except csv.Error:
-        raise CSVAnalysisError("No se pudo leer la fila de encabezados del CSV.") from None
+        raise CSVAnalysisError(
+            "No se pudo leer la fila de encabezados del CSV.") from None
 
     if not headers:
         raise CSVAnalysisError("El CSV debe incluir una fila de encabezados.")
     if len(headers) != len(set(headers)):
-        raise CSVAnalysisError("El CSV contiene nombres de columna duplicados.")
-    missing_columns = [column for column in REQUIRED_COLUMNS if column not in headers]
+        raise CSVAnalysisError(
+            "El CSV contiene nombres de columna duplicados.")
+    missing_columns = [
+        column for column in REQUIRED_COLUMNS if column not in headers]
     if missing_columns:
-        raise CSVAnalysisError("Faltan columnas obligatorias: " + ", ".join(missing_columns))
+        raise CSVAnalysisError(
+            "Faltan columnas obligatorias: " + ", ".join(missing_columns))
 
     total = 0
     invalid = 0
@@ -218,7 +90,8 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
             statuses[status] += 1
             countries[_clean(row["country"])] += 1
             if status == "CLOSED":
-                score_counts[_parse_score(_clean(row.get("satisfaction_score")))] += 1
+                score_counts[_parse_score(
+                    _clean(row.get("satisfaction_score")))] += 1
     except csv.Error:
         # csv.Error text can quote cell content, so only the line number is reported.
         raise CSVAnalysisError(
@@ -233,7 +106,8 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
     scored_cases = sum(score_counts.values())
     closed_cases = statuses["CLOSED"]
     average = (
-        round(sum(score * count for score, count in score_counts.items()) / scored_cases, 2)
+        round(sum(score * count for score,
+              count in score_counts.items()) / scored_cases, 2)
         if scored_cases
         else None
     )

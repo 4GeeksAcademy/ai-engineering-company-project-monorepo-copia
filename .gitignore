@@ -25,6 +25,7 @@ audit.log
 # Bases de datos locales
 healthcore_db.json
 db.json
+incidents.db
 
 # Resultados de análisis
 results.csv
