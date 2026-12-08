@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type StatusEntry = { status: string; count: number };
-type CategoryEntry = { category: string; count: number };
-type OriginEntry = { origin: string; count: number };
-type BranchEntry = { branch: string; count: number };
-
+type DictEntry = { key: string; count: number };
 type Summary = {
   total: number;
-  by_status: StatusEntry[];
-  by_category: CategoryEntry[];
-  by_origin: OriginEntry[];
-  by_branch: BranchEntry[];
+  by_status: DictEntry[];
+  by_category: DictEntry[];
+  by_origin: DictEntry[];
+  by_branch: DictEntry[];
 };
+
+/** Convert API object like `{"open":28,"resolved":52}` to `[{key:"open",count:28},...]`. */
+function toEntries(obj: Record<string, number>): DictEntry[] {
+  return Object.entries(obj).map(([key, count]) => ({ key, count }));
+}
 
 function labelize(s: string): string {
   return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -41,7 +42,14 @@ export default function SummaryPage() {
         setSummary(null);
         return;
       }
-      setSummary((await res.json()) as Summary);
+      const raw: Record<string, unknown> = await res.json();
+      setSummary({
+        total: raw.total as number,
+        by_status: toEntries(raw.by_status as Record<string, number>),
+        by_category: toEntries(raw.by_category as Record<string, number>),
+        by_origin: toEntries(raw.by_origin as Record<string, number>),
+        by_branch: toEntries(raw.by_branch as Record<string, number>),
+      });
     } catch {
       setError("Connection error with the server.");
       setSummary(null);
@@ -130,12 +138,12 @@ export default function SummaryPage() {
                     </thead>
                     <tbody>
                       {summary.by_status.map((entry) => (
-                        <tr key={entry.status}>
+                        <tr key={entry.key}>
                           <td>
                             <span
-                              className={`status-badge ${STATUS_BADGE_CLASS[entry.status] ?? ""}`}
+                              className={`status-badge ${STATUS_BADGE_CLASS[entry.key] ?? ""}`}
                             >
-                              {labelize(entry.status)}
+                              {labelize(entry.key)}
                             </span>
                           </td>
                           <td>{entry.count}</td>
@@ -165,8 +173,8 @@ export default function SummaryPage() {
                     </thead>
                     <tbody>
                       {summary.by_category.map((entry) => (
-                        <tr key={entry.category}>
-                          <td>{labelize(entry.category)}</td>
+                        <tr key={entry.key}>
+                          <td>{labelize(entry.key)}</td>
                           <td>{entry.count}</td>
                         </tr>
                       ))}
@@ -197,8 +205,8 @@ export default function SummaryPage() {
                     </thead>
                     <tbody>
                       {summary.by_origin.map((entry) => (
-                        <tr key={entry.origin}>
-                          <td>{labelize(entry.origin)}</td>
+                        <tr key={entry.key}>
+                          <td>{labelize(entry.key)}</td>
                           <td>{entry.count}</td>
                         </tr>
                       ))}
@@ -226,8 +234,8 @@ export default function SummaryPage() {
                     </thead>
                     <tbody>
                       {summary.by_branch.map((entry) => (
-                        <tr key={entry.branch}>
-                          <td>{labelize(entry.branch)}</td>
+                        <tr key={entry.key}>
+                          <td>{labelize(entry.key)}</td>
                           <td>{entry.count}</td>
                         </tr>
                       ))}
