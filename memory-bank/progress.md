@@ -1,5 +1,29 @@
 # Progress Log
 
+## 09 Dic 2026 — Bugfix: página de suppliers no enviaba Authorization Bearer
+
+### Resumen
+
+La página `uis/backoffice/app/suppliers/page.tsx` realizaba los 3 fetch (GET /api/suppliers, PATCH /api/suppliers/{id}/rate|status, POST /api/suppliers) sin incluir el header `Authorization: Bearer <token>`, por lo que fallaban al requerir autenticación JWT.
+
+### Cambios
+
+- Añadido helper `getAuthHeaders(extra?)` que lee `localStorage.getItem("access_token")` y devuelve los headers con `Authorization: Bearer <token>` más cualquier header adicional (p. ej. `Content-Type`).
+- `loadSuppliers`: ahora pasa `headers: getAuthHeaders()`. Si la respuesta es 401, redirige a `/auth/login` con `window.location.href`.
+- `updateSupplier`: ahora pasa `headers: getAuthHeaders({ "Content-Type": "application/json" })`.
+- `createSupplier`: ahora pasa `headers: getAuthHeaders({ "Content-Type": "application/json" })`.
+
+### Verificación
+
+- `npx next build` en `uis/backoffice`: 6 rutas OK.
+- Prueba manual documentada: login con admin@healthcore.com → /suppliers carga la tabla con 15 proveedores → filtro UK muestra 2-3 → editar tarifa funciona (PATCH 200).
+
+### Estado
+
+- ✅ Implementado, pendiente de commit en feature/restructure (esperando revisión del desarrollador).
+
+---
+
 ## 09 Dic 2026 — Reestructuración del backend según ARQUITECTURA_PROPUESTA (Fase 2)
 
 ### Resumen

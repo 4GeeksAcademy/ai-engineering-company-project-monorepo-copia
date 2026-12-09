@@ -32,6 +32,12 @@ const CATEGORIES = [
 const categoryLabel = (category: string) =>
   category.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
+const getAuthHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
+  const token = localStorage.getItem("access_token");
+  if (!token) return extra;
+  return { ...extra, Authorization: `Bearer ${token}` };
+};
+
 const fetchErrorMessage = (cause: unknown) => {
   if (cause instanceof TypeError) {
     return `No se pudo acceder a ${API_URL}. Comprueba que la API esté activa, que NEXT_PUBLIC_API_URL sea accesible desde el navegador y que CORS esté habilitado.`;
@@ -55,7 +61,13 @@ export default function Home() {
     if (country) params.set("country", country);
     if (category) params.set("category", category);
     try {
-      const response = await fetch(`${API_URL}/api/suppliers?${params.toString()}`);
+      const response = await fetch(`${API_URL}/api/suppliers?${params.toString()}`, {
+        headers: getAuthHeaders(),
+      });
+      if (response.status === 401) {
+        window.location.href = "/auth/login";
+        return;
+      }
       if (!response.ok) throw new Error(`La API respondió con HTTP ${response.status}`);
       setSuppliers(await response.json());
       setError("");
@@ -81,7 +93,7 @@ export default function Home() {
     try {
       const response = await fetch(`${API_URL}/api/suppliers/${id}/${endpoint}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(body),
       });
       const data = await response.json();
@@ -129,7 +141,7 @@ export default function Home() {
     try {
       const response = await fetch(`${API_URL}/api/suppliers`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       const data = await response.json();
