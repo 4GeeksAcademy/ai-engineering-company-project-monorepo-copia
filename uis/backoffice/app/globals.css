@@ -1,4 +1,7 @@
+@import "tailwindcss";
+
 :root {
+  color-scheme: light;
   --ink: #1c2927;
   --muted: #64716e;
   --line: #dce4df;
@@ -26,7 +29,7 @@ body {
   font-size: 14px;
 }
 
-button, input { font: inherit; }
+button, select, input { font: inherit; }
 a { color: inherit; }
 
 .workspace { width: min(1240px, calc(100% - 64px)); margin: 0 auto; }

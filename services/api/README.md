@@ -68,7 +68,7 @@ Esto crea localmente `db.json` con las tablas `suppliers`, `users` y `profiles`.
 Para cargar los 15 proveedores de ejemplo:
 
 ```bash
-uv run seed
+uv run seed.py
 ```
 
 ### Arrancar el servidor

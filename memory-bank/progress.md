@@ -160,3 +160,52 @@ Implementación del flujo de reseteo de contraseña en 3 endpoints + tests + fro
 - Backend (uvicorn) corriendo en puerto 8000.
 - Frontend (Next.js dev) corriendo en puerto 3000.
 - Pendiente: commit a feature/password-reset.
+
+## 07 Dic 2026 — Correcciones de estructura del monorepo (feedback del instructor)
+
+### Bloque 1 — README: comando seed → seed.py
+
+- `services/api/README.md` línea 62: corregido `uv run seed` → `uv run seed.py`.
+- Solo 1 aparición en el archivo, verificada con `grep`.
+- Compilación Python (`compileall -q .`): exit code 0, sin errores.
+
+### Bloque 2 — Unificación de carpetas del backoffice (`uis/backoffice`)
+
+- Situación inicial: dos carpetas `app/` compitiendo:
+  - `app/` (activa para Next.js): page.tsx (dashboard incidencias), layout.tsx, globals.css.
+  - `src/app/` (ignorada por Next.js): page.tsx (proveedores), layout.tsx, globals.css, favicon.ico.
+- Acciones realizadas:
+  - Creada `app/suppliers/page.tsx` con la página de proveedores (ruta `/suppliers`).
+  - `favicon.ico` copiado de `src/app/` → `app/`.
+  - `globals.css` fusionado: añadido `@import "tailwindcss"` + `color-scheme: light` + `select` en regla de fuentes.
+  - `layout.tsx` fusionado: añadidas clases `antialiased` en `<html>` y `min-h-full` en `<body>`.
+  - Eliminada carpeta `src/` completa (solo contenía `app/`).
+- `npx next build`: compilación exitosa, rutas generadas:
+  ```
+  Route (app)
+  ┌ ○ /
+  ├ ○ /_not-found
+  └ ○ /suppliers
+  ```
+- No existían carpetas `auth/` en ninguna de las dos `app/` originales (las rutas `/auth/*` están por implementar).
+
+### Bloque 3 — Organización de archivos de la raíz del monorepo
+
+- **Landing movida** a `uis/landing/`:
+  - `index.html`, `index.es.html`, `application.html`, `application.es.html`, `validation.js`.
+- **Prompts históricos borrados** (revisados, sin secretos):
+  - `prompt.md`, `prompttailwindccs.md`, `prompttraduciralespañol.md`.
+- **NO se movieron** `package.json`, `package-lock.json` ni `tsconfig.json` de la raíz:
+  - Los usa el directorio `src/` raíz (`demo.ts`, `types/`, `utils/`) — tienen el script `typecheck` y devDeps `tsx` + `typescript`.
+- Rutas relativas verificadas: todos los archivos HTML y `validation.js` están en el mismo directorio (`uis/landing/`), sin enlaces rotos.
+
+### Estado general
+
+- ✅ `compileall`: exit code 0, sin errores.
+- ✅ `npx next build`: compilación exitosa, rutas `/` y `/suppliers`.
+- ✅ `git status --short`: solo aparecen cambios de los bloques 1-3, sin archivos extraños (`.env`, `db.json`, `node_modules`, `.next`).
+- ⏳ **PENDIENTE: commit en main** (esperando confirmación del desarrollador).
+
+### Pendiente (próximos pasos)
+
+- Reestructuración del backend `services/api/` según `docs/ARQUITECTURA_PROPUESTA.md` (a la espera de merge del PR #5).
