@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/api/auth/:path*",
+        destination: `${apiOrigin}/auth/:path*`,
+      },
+      {
+        source: "/api/suppliers/:path*",
+        destination: `${apiOrigin}/suppliers/:path*`,
+      },
+      {
         source: "/api/:path*",
         destination: `${apiOrigin}/api/:path*`,
       },

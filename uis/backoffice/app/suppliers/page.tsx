@@ -15,7 +15,7 @@ type Supplier = {
 
 type Country = Supplier["country"];
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 const CATEGORIES = [
   "medical_supplies",
   "laboratory_services",
@@ -55,7 +55,7 @@ export default function Home() {
     if (country) params.set("country", country);
     if (category) params.set("category", category);
     try {
-      const response = await fetch(`${API_URL}/suppliers?${params.toString()}`);
+      const response = await fetch(`${API_URL}/api/suppliers?${params.toString()}`);
       if (!response.ok) throw new Error(`La API respondió con HTTP ${response.status}`);
       setSuppliers(await response.json());
       setError("");
@@ -79,7 +79,7 @@ export default function Home() {
 
   async function updateSupplier(id: number, endpoint: "rate" | "status", body: object) {
     try {
-      const response = await fetch(`${API_URL}/suppliers/${id}/${endpoint}`, {
+      const response = await fetch(`${API_URL}/api/suppliers/${id}/${endpoint}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -127,7 +127,7 @@ export default function Home() {
       notes: null,
     };
     try {
-      const response = await fetch(`${API_URL}/suppliers`, {
+      const response = await fetch(`${API_URL}/api/suppliers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
