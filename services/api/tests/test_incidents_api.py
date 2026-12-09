@@ -2,11 +2,13 @@ import unittest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from tinydb import TinyDB
 
-import api.incidents.router as incidents_router
-from api.main import app
+import app.incidents.router as incidents_router
+from app.main import app
 
-OFFICIAL_CSV = Path(__file__).resolve().parents[3] / "scripts" / "incidents-healthcore.csv"
+OFFICIAL_CSV = Path(__file__).resolve(
+).parents[3] / "scripts" / "incidents-healthcore.csv"
 HEADER = (
     "incident_id,date,clinic_id,country,category,description,status,"
     "patient_id,satisfaction_score\n"
@@ -14,13 +16,52 @@ HEADER = (
 
 
 class IncidentsApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(app)
+
     def setUp(self):
         incidents_router.latest_result = None
-        self.client = TestClient(app)
+        self._clean_db()
+        self._seed_user()
+        self.token = self._get_token()
+
+    def tearDown(self):
+        self._clean_db()
+
+    @staticmethod
+    def _clean_db():
+        db = TinyDB("db.json")
+        for table_name in db.tables():
+            db.table(table_name).truncate()
+        db.close()
+
+    @staticmethod
+    def _seed_user():
+        from app.auth.schemas import UserCreate
+        from app.auth.users import create_user
+        create_user(UserCreate(
+            email="test@healthcore.com",
+            password="S3cur3P@ss!",
+            full_name="Test User",
+            role="admin",
+        ))
+
+    def _get_token(self):
+        response = self.client.post(
+            "/auth/login",
+            data={"username": "test@healthcore.com", "password": "S3cur3P@ss!"},
+        )
+        return response.json()["access_token"]
+
+    def _auth_header(self):
+        return {"Authorization": f"Bearer {self.token}"}
 
     def post_file(self, name, content, content_type="text/csv"):
         return self.client.post(
-            "/api/incidents/analyze", files={"file": (name, content, content_type)}
+            "/api/incidents/analyze",
+            files={"file": (name, content, content_type)},
+            headers=self._auth_header(),
         )
 
     def test_analyze_official_csv(self):
@@ -38,17 +79,26 @@ class IncidentsApiTests(unittest.TestCase):
 
     def test_export_after_analysis(self):
         self.post_file("incidents.csv", OFFICIAL_CSV.read_bytes())
-        response = self.client.get("/api/incidents/results/export")
+        response = self.client.get(
+            "/api/incidents/results/export",
+            headers=self._auth_header(),
+        )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.text.startswith("metric,value,percentage"))
         self.assertNotIn("PAT-", response.text)
 
     def test_export_before_analysis_returns_404(self):
-        response = self.client.get("/api/incidents/results/export")
+        response = self.client.get(
+            "/api/incidents/results/export",
+            headers=self._auth_header(),
+        )
         self.assertEqual(response.status_code, 404)
 
     def test_request_without_file(self):
-        response = self.client.post("/api/incidents/analyze")
+        response = self.client.post(
+            "/api/incidents/analyze",
+            headers=self._auth_header(),
+        )
         self.assertIn(response.status_code, (400, 422))
 
     def test_empty_csv(self):
@@ -59,13 +109,16 @@ class IncidentsApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_binary_file_with_csv_extension(self):
-        self.assertEqual(self.post_file("raro.csv", b"\xff\xfe\x00\x80\x81").status_code, 400)
+        self.assertEqual(self.post_file(
+            "raro.csv", b"\xff\xfe\x00\x80\x81").status_code, 400)
 
     def test_missing_columns(self):
-        self.assertEqual(self.post_file("x.csv", b"a,b,c\n1,2,3\n").status_code, 400)
+        self.assertEqual(self.post_file(
+            "x.csv", b"a,b,c\n1,2,3\n").status_code, 400)
 
     def test_header_only(self):
-        self.assertEqual(self.post_file("x.csv", HEADER.encode()).status_code, 400)
+        self.assertEqual(self.post_file(
+            "x.csv", HEADER.encode()).status_code, 400)
 
 
 if __name__ == "__main__":

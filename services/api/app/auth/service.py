@@ -3,7 +3,7 @@ from typing import Any, Optional
 
 from tinydb import Query
 
-from database import password_resets_table
+from app.core.database import password_resets_table
 
 ResetQuery = Query()
 
@@ -31,27 +31,16 @@ def create_password_reset(user_id: int, token: str, exp: float) -> dict[str, Any
 
 
 def get_password_reset(token: str) -> Optional[dict[str, Any]]:
-    """Obtiene un registro de token de reseteo por su token (plano).
-
-    Hashea el token internamente ANTES de buscar en la BD.
-    """
+    """Busca un registro de reseteo por token hasheado."""
     hashed = _hash_token(token)
-    record = password_resets_table.get(ResetQuery.token == hashed)
-    if record is None:
+    result = password_resets_table.get(ResetQuery.token == hashed)
+    if result is None:
         return None
-    result = dict(record)
-    result["id"] = record.doc_id
-    return result
+    doc = dict(result)
+    doc["id"] = result.doc_id
+    return doc
 
 
-def mark_password_reset_used(token: str) -> Optional[dict[str, Any]]:
-    """Marca un token de reseteo como usado. Recibe el token plano, lo hashea internamente."""
-    hashed = _hash_token(token)
-    record = password_resets_table.get(ResetQuery.token == hashed)
-    if record is None:
-        return None
-    password_resets_table.update({"used": True}, doc_ids=[record.doc_id])
-    updated = dict(record)
-    updated["used"] = True
-    updated["id"] = record.doc_id
-    return updated
+def mark_password_reset_used(reset_id: int) -> None:
+    """Marca un token de reseteo como usado."""
+    password_resets_table.update({"used": True}, doc_ids=[reset_id])

@@ -28,7 +28,8 @@ class UserCreate(BaseModel):
 
 class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
-    full_name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    full_name: Optional[str] = Field(
+        default=None, min_length=1, max_length=200)
     role: Optional[UserRole] = None
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
 

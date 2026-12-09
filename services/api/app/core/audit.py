@@ -6,7 +6,7 @@ from fastapi import Request
 
 # Registro de auditoría en services/api/audit.log (un evento JSON por línea).
 # No guarda contraseñas, tokens ni el contenido de los CSV.
-AUDIT_LOG_PATH = Path(__file__).resolve().parents[3] / "audit.log"
+AUDIT_LOG_PATH = Path(__file__).resolve().parents[2] / "audit.log"
 
 
 def audit(

@@ -1,9 +1,11 @@
 # Backend de HealthCore (`services/api`)
 
-Este directorio contiene **dos APIs FastAPI**:
+Este directorio contiene el **backend FastAPI unificado** de HealthCore (`app.main:app`), que integra:
 
-1. **API de Proveedores con autenticación** (`main.py`, raíz de este directorio) — proyecto _Securing the API: Authentication and Route Restriction in FastAPI_ (AUTH-01).
-2. **API de análisis de incidencias** (`src/api/`) — proyecto de análisis de incidencias.
+1. **API de Proveedores con autenticación** — login JWT, usuarios, perfiles y proveedores (`app/auth/`, `app/suppliers/`).
+2. **API de análisis de incidencias** — análisis de CSV de incidencias (`app/incidents/`).
+
+Ambos servicios se sirven desde una misma aplicación FastAPI en `app/main.py`.
 
 ---
 
@@ -74,7 +76,7 @@ uv run seed.py
 ### Arrancar el servidor
 
 ```bash
-uv run uvicorn main:app --reload
+uv run uvicorn app.main:app --reload
 ```
 
 - API: `http://127.0.0.1:8000`
@@ -251,11 +253,27 @@ uv run python -m unittest discover -s tests -v
 
 ---
 
-## 2. API de análisis de incidencias (`src/api/`)
+## 2. API de análisis de incidencias (integrada en `app.main:app`)
 
-Backend FastAPI para el análisis de incidencias. La API y el script `scripts/analyze.py` usan la misma lógica, en `src/api/incidents/analysis.py`.
+El análisis de incidencias ya no es una API separada. Los endpoints `/api/incidents/analyze` y `/api/incidents/results/export` se sirven desde la aplicación unificada `app.main:app` (módulo `app/incidents/`).
 
-**No requiere autenticación ni variables de entorno.**
+**Requiere autenticación** (token JWT Bearer en cabecera). Sin token el endpoint responde `401`.
+
+```bash
+# Obtener token
+TOKEN=$(curl -s -X POST http://127.0.0.1:8000/auth/login \
+  -d "username=admin@healthcore.com&password=Admin123!" \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+# Analizar CSV
+curl -s -X POST http://127.0.0.1:8000/api/incidents/analyze \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@incidents-healthcore.csv" | python3 -m json.tool
+
+# Exportar resultados
+curl -s http://127.0.0.1:8000/api/incidents/results/export \
+  -H "Authorization: Bearer $TOKEN"
+```
 
 ### Instalación y arranque
 
@@ -264,7 +282,7 @@ Desde la raíz del repositorio:
 ```bash
 cd services/api
 uv sync
-uv run uvicorn api.main:app --app-dir src --reload --host 127.0.0.1 --port 8000
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 La documentación interactiva está en `http://127.0.0.1:8000/docs`. El backoffice (`uis/backoffice`, puerto 3000) reenvía `/api/*` a esta API.
@@ -277,8 +295,8 @@ La documentación interactiva está en `http://127.0.0.1:8000/docs`. El backoffi
 Errores: fichero ausente, vacío, sin extensión `.csv`, no UTF-8 o sin las columnas obligatorias devuelven `400` con un mensaje en español. Exportar antes de analizar devuelve `404`.
 
 ```bash
-curl -F "file=@../../scripts/incidents-healthcore.csv" http://127.0.0.1:8000/api/incidents/analyze
-curl -OJ http://127.0.0.1:8000/api/incidents/results/export
+curl -s -X POST http://127.0.0.1:8000/api/incidents/analyze \
+  -F "file=@../../scripts/incidents-healthcore.csv" | python3 -m json.tool
 ```
 
 El último resultado vive en memoria y se pierde al reiniciar el proceso; ejecútalo con un único worker.

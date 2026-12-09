@@ -33,7 +33,8 @@ CLINIC_COUNTRY = {
     "UK-MAN-01": "UK",
 }
 COUNTRIES = ("US", "UK")
-CATEGORIES = ("APPOINTMENT", "BILLING", "CLINICAL_CARE", "ACCESSIBILITY", "ADMINISTRATIVE")
+CATEGORIES = ("APPOINTMENT", "BILLING", "CLINICAL_CARE",
+              "ACCESSIBILITY", "ADMINISTRATIVE")
 STATUSES = ("OPEN", "CLOSED", "DISCARDED")
 SCORES = (1, 2, 3, 4, 5)
 MIN_DESCRIPTION_LENGTH = 5
@@ -79,7 +80,8 @@ class AnalysisResult:
     def to_dict(self) -> dict[str, Any]:
         def breakdown(values: dict[str, int]) -> dict[str, dict[str, float]]:
             return {
-                key: {"count": count, "percentage": _percentage(count, self.valid_records)}
+                key: {"count": count, "percentage": _percentage(
+                    count, self.valid_records)}
                 for key, count in values.items()
             }
 
@@ -114,10 +116,12 @@ class AnalysisResult:
             ("country", self.countries),
         ):
             for key, count in values.items():
-                writer.writerow((f"{prefix}_{key}", count, _percentage(count, self.valid_records)))
+                writer.writerow((f"{prefix}_{key}", count,
+                                _percentage(count, self.valid_records)))
         writer.writerow(("closed_cases", self.closed_cases, ""))
         writer.writerow(("scored_cases", self.scored_cases, ""))
-        writer.writerow(("avg_satisfaction", "" if self.average_score is None else f"{self.average_score:.2f}", ""))
+        writer.writerow(
+            ("avg_satisfaction", "" if self.average_score is None else f"{self.average_score:.2f}", ""))
         for score, count in self.score_distribution.items():
             writer.writerow((f"score_{score}", count, ""))
         return output.getvalue()
@@ -174,7 +178,8 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
         try:
             text = content.decode("utf-8-sig")
         except UnicodeDecodeError:
-            raise CSVAnalysisError("El fichero debe estar codificado en UTF-8.") from None
+            raise CSVAnalysisError(
+                "El fichero debe estar codificado en UTF-8.") from None
     else:
         text = content.lstrip("\ufeff")
 
@@ -185,15 +190,19 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
     try:
         headers = reader.fieldnames
     except csv.Error:
-        raise CSVAnalysisError("No se pudo leer la fila de encabezados del CSV.") from None
+        raise CSVAnalysisError(
+            "No se pudo leer la fila de encabezados del CSV.") from None
 
     if not headers:
         raise CSVAnalysisError("El CSV debe incluir una fila de encabezados.")
     if len(headers) != len(set(headers)):
-        raise CSVAnalysisError("El CSV contiene nombres de columna duplicados.")
-    missing_columns = [column for column in REQUIRED_COLUMNS if column not in headers]
+        raise CSVAnalysisError(
+            "El CSV contiene nombres de columna duplicados.")
+    missing_columns = [
+        column for column in REQUIRED_COLUMNS if column not in headers]
     if missing_columns:
-        raise CSVAnalysisError("Faltan columnas obligatorias: " + ", ".join(missing_columns))
+        raise CSVAnalysisError(
+            "Faltan columnas obligatorias: " + ", ".join(missing_columns))
 
     total = 0
     invalid = 0
@@ -218,9 +227,9 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
             statuses[status] += 1
             countries[_clean(row["country"])] += 1
             if status == "CLOSED":
-                score_counts[_parse_score(_clean(row.get("satisfaction_score")))] += 1
+                score_counts[_parse_score(
+                    _clean(row.get("satisfaction_score")))] += 1
     except csv.Error:
-        # csv.Error text can quote cell content, so only the line number is reported.
         raise CSVAnalysisError(
             f"El CSV tiene una estructura incorrecta cerca de la línea {reader.line_num}."
         ) from None
@@ -233,7 +242,8 @@ def analyze_csv(content: bytes | str) -> AnalysisResult:
     scored_cases = sum(score_counts.values())
     closed_cases = statuses["CLOSED"]
     average = (
-        round(sum(score * count for score, count in score_counts.items()) / scored_cases, 2)
+        round(sum(score * count for score,
+              count in score_counts.items()) / scored_cases, 2)
         if scored_cases
         else None
     )
