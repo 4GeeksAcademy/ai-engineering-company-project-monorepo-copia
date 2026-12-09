@@ -9,16 +9,17 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO_ROOT / "services" / "api" / "src"))
+sys.path.insert(0, str(REPO_ROOT / "services" / "api"))
 
-from api.incidents.analysis import CSVAnalysisError, analyze_csv  # noqa: E402
+from app.incidents.analysis import CSVAnalysisError, analyze_csv  # noqa: E402
 
 OFFICIAL_CSV = REPO_ROOT / "scripts" / "incidents-healthcore.csv"
 ANALYZE_SCRIPT = REPO_ROOT / "scripts" / "analyze.py"
 HEADER = "incident_id,date,clinic_id,country,category,description,status,patient_id,satisfaction_score\n"
 
 # Synthetic IDs used only to prove they never leak; one per invalid patient_id shape.
-SENTINEL_IDS = ("PAT-424242", "PAT-12345", "PAT-98765X", "pat-777777", "XPAT-555555")
+SENTINEL_IDS = ("PAT-424242", "PAT-12345", "PAT-98765X",
+                "pat-777777", "XPAT-555555")
 SYNTHETIC_CSV = HEADER + "".join([
     "HC-000001,2024-01-01,US-TX-01,US,BILLING,Valid billing dispute,CLOSED,PAT-424242,4\n",
     "HC-000002,2024-01-02,US-TX-01,US,BILLING,Bad patient format,OPEN,PAT-12345,\n",
@@ -49,7 +50,8 @@ class OfficialDatasetTest(unittest.TestCase):
     def test_matches_briefing_values(self):
         result = analyze_csv(OFFICIAL_CSV.read_bytes())
 
-        self.assertEqual((result.total_records, result.valid_records, result.invalid_records), (100, 94, 6))
+        self.assertEqual((result.total_records, result.valid_records,
+                         result.invalid_records), (100, 94, 6))
         self.assertEqual(result.invalid_by_rule, {
             "missing_clinic_id": 1,
             "country_mismatch": 1,
@@ -64,11 +66,13 @@ class OfficialDatasetTest(unittest.TestCase):
         self.assertEqual(result.categories, {
             "APPOINTMENT": 30, "BILLING": 20, "CLINICAL_CARE": 14, "ACCESSIBILITY": 17, "ADMINISTRATIVE": 13,
         })
-        self.assertEqual(result.statuses, {"OPEN": 28, "CLOSED": 52, "DISCARDED": 14})
+        self.assertEqual(result.statuses, {
+                         "OPEN": 28, "CLOSED": 52, "DISCARDED": 14})
         self.assertEqual(result.countries, {"US": 61, "UK": 33})
         self.assertEqual((result.scored_cases, result.closed_cases), (52, 52))
         self.assertEqual(result.average_score, 3.58)
-        self.assertEqual(result.score_distribution, {1: 3, 2: 5, 3: 12, 4: 23, 5: 9})
+        self.assertEqual(result.score_distribution, {
+                         1: 3, 2: 5, 3: 12, 4: 23, 5: 9})
 
 
 class PatientIdPrivacyTest(unittest.TestCase):
@@ -95,7 +99,8 @@ class PatientIdPrivacyTest(unittest.TestCase):
     def test_error_messages_contain_no_patient_ids(self):
         broken_inputs = (
             HEADER + 'HC-000001,2024-01-01,US-TX-01,US,BILLING,"Unclosed quote,OPEN,PAT-424242,\n',
-            HEADER.replace("patient_id,", "") + "HC-000001,2024-01-01,US-TX-01,US,BILLING,Text here,OPEN,PAT-424242\n",
+            HEADER.replace("patient_id,", "") +
+            "HC-000001,2024-01-01,US-TX-01,US,BILLING,Text here,OPEN,PAT-424242\n",
             "PAT-424242,PAT-424242\n",
         )
         for content in broken_inputs:
@@ -116,8 +121,10 @@ class PatientIdPrivacyTest(unittest.TestCase):
             for csv_path, ids in cases:
                 completed = run_cli(csv_path, "y", tmp_path)
                 self.assertEqual(completed.returncode, 0, completed.stderr)
-                self.assert_no_patient_ids(completed.stdout + completed.stderr, ids)
-                exported = (tmp_path / "results.csv").read_text(encoding="utf-8")
+                self.assert_no_patient_ids(
+                    completed.stdout + completed.stderr, ids)
+                exported = (
+                    tmp_path / "results.csv").read_text(encoding="utf-8")
                 self.assert_no_patient_ids(exported, ids)
 
             broken = tmp_path / "broken.csv"
@@ -127,12 +134,14 @@ class PatientIdPrivacyTest(unittest.TestCase):
             )
             completed = run_cli(broken, "y", tmp_path)
             self.assertEqual(completed.returncode, 1)
-            self.assert_no_patient_ids(completed.stdout + completed.stderr, SENTINEL_IDS)
+            self.assert_no_patient_ids(
+                completed.stdout + completed.stderr, SENTINEL_IDS)
 
 
 class ExportFormatTest(unittest.TestCase):
     def test_one_row_per_metric(self):
-        rows = list(csv.reader(io.StringIO(analyze_csv(OFFICIAL_CSV.read_bytes()).to_csv())))
+        rows = list(csv.reader(io.StringIO(
+            analyze_csv(OFFICIAL_CSV.read_bytes()).to_csv())))
         self.assertEqual(rows[0], ["metric", "value", "percentage"])
         metrics = [row[0] for row in rows[1:]]
         self.assertEqual(len(metrics), len(set(metrics)))

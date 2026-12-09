@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from tinydb import TinyDB, Query
 
 # ── App must be imported AFTER the DB is clean — we handle that in setUp ──
-from main import app
+from app.main import app
 
 
 USER_EMAIL = "testuser@healthcore.com"
@@ -50,8 +50,8 @@ class AuthEndpointsTestCase(unittest.TestCase):
 
     @staticmethod
     def _seed_user():
-        from models_auth import UserCreate
-        from services.users import create_user
+        from app.auth.schemas import UserCreate
+        from app.auth.users import create_user
 
         create_user(UserCreate(
             email=USER_EMAIL,

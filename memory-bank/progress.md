@@ -1,5 +1,54 @@
 # Progress Log
 
+## 09 Dic 2026 — Reestructuración del backend según ARQUITECTURA_PROPUESTA (Fase 2)
+
+### Resumen
+
+Reestructuración completa de `services/api/` de estructura plana a organización por dominios (`app/`), según el plan aprobado con 6 enmiendas.
+
+### Qué se movió
+
+- **Estructura anterior (plana):** `main.py`, `config.py`, `database.py`, `security.py`, `email_service.py`, `models.py`, `models_auth.py` + `routes/` + `services/` + `src/api/` (incidencias).
+- **Estructura nueva (modular por dominio):**
+  - `app/core/` — config, database, security, email_service, audit
+  - `app/auth/` — schemas, service, users, profiles, router, users_router, profiles_router
+  - `app/suppliers/` — schemas, service, router
+  - `app/incidents/` — analysis, router
+  - `app/main.py` — FastAPI unificado montando los 5 routers
+- **Archivos eliminados:** `routes/`, `services/`, `src/api/` completos; `main.py`, `config.py`, `database.py`, `security.py`, `email_service.py`, `models.py`, `models_auth.py` de la raíz.
+- **Archivos modificados:**
+  - `services/api/pyproject.toml` — scripts.api apunta a `app.main:app`; eliminadas secciones `[tool.setuptools]` que referenciaban `src/`.
+  - `services/api/tests/test_auth.py` — imports actualizados.
+  - `services/api/tests/test_incidents_api.py` — imports actualizados.
+  - `services/api/tests/test_incidents_analysis.py` — sys.path insert de `app/`.
+  - `services/api/seed.py` — import actualizado (`from app.core.database import suppliers_table`).
+  - `scripts/analyze.py` — sys.path insert de `services/api` en lugar de `services/api/src`.
+  - `services/api/README.md` — comandos actualizados (`app.main:app`); sección incidencias unificada.
+  - `services/api/.gitignore` — añadido `incidents.db`.
+- **Archivos sin cambios:** `init_db.py` (sigue en raíz), `db.json`, `.env`.
+
+### Verificación
+
+- ✅ `compileall -q .`: exit code 0, sin errores de sintaxis.
+- ✅ Tests: 25/25 en verde (auth: 13, incidents_api: 8, incidents_analysis: 4).
+- ✅ Arranque real uvicorn: 10 endpoints verificados (login, suppliers, auth/me, change-password, forgot-password, reset-password, incidents analyze/export) — respuestas idénticas al comportamiento anterior.
+- ✅ Análisis de incidencias con CSV real: 100 registros, 94 válidos, 6 inválidos — idéntico.
+- ✅ `npx next build` en `uis/backoffice`: 6 rutas estáticas (/, /suppliers, /auth/login, /auth/forgot-password, /auth/reset-password, /auth/change-password).
+
+### Bugs detectados y corregidos
+
+- **Protección JWT perdida en `/api/incidents/*`:** la recreación del router de incidencias (`app/incidents/router.py`) perdió los decoradores `Depends(get_current_user)` que existían en el commit original `854f544`, quedando los endpoints sin autenticación (respondían `200` sin token). Restaurado: ambos endpoints (`POST /analyze`, `GET /results/export`) vuelven a requerir token JWT Bearer. Tests de incidencias actualizados para enviar el header. Verificado:
+  - Sin token → `401`
+  - Con token → `200` (análisis) / `200` (exportación)
+  - 25/25 tests en verde.
+
+### Estado
+
+- ✅ **Verificación completa, pendiente de commit en feature/restructure** (esperando confirmación del desarrollador).
+- La reestructuración mantiene compatibilidad total: 25 tests pasan, endpoints responden igual, análisis de incidencias produce resultados idénticos.
+
+---
+
 ## Fecha: 27 de Noviembre, 2026
 
 ### Completado

@@ -1,12 +1,14 @@
-from init_db import initialize_database
-from routes.users import router as users_router
-from routes.suppliers import router as suppliers_router
-from routes.profiles import router as profiles_router
-from routes.auth import router as auth_router
-from fastapi.middleware.cors import CORSMiddleware
 import logging
 import uvicorn
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from init_db import initialize_database
+from app.auth.router import router as auth_router
+from app.auth.users_router import router as users_router
+from app.auth.profiles_router import router as profiles_router
+from app.suppliers.router import router as suppliers_router
+from app.incidents.router import router as incidents_router
 
 logging.basicConfig(level=logging.INFO)
 
@@ -24,6 +26,7 @@ app.include_router(suppliers_router)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(profiles_router)
+app.include_router(incidents_router)
 
 
 @app.on_event("startup")
@@ -37,4 +40,4 @@ def root():
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

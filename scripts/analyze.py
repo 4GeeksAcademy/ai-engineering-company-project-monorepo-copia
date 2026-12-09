@@ -3,10 +3,10 @@ import sys
 from pathlib import Path
 
 
-API_SOURCE = Path(__file__).resolve().parents[1] / "services" / "api" / "src"
+API_SOURCE = Path(__file__).resolve().parents[1] / "services" / "api"
 sys.path.insert(0, str(API_SOURCE))
 
-from api.incidents.analysis import EXTRA_RULES, INVALID_RULES, AnalysisResult, CSVAnalysisError, analyze_csv
+from app.incidents.analysis import EXTRA_RULES, INVALID_RULES, AnalysisResult, CSVAnalysisError, analyze_csv  # noqa: E402
 
 
 RULE_LABELS = {
@@ -63,13 +63,18 @@ def print_report(result: AnalysisResult, source_name: str) -> None:
         ("Invalid / incomplete", result.invalid_records, ""),
     ])
 
-    rules = list(INVALID_RULES) + [rule for rule in EXTRA_RULES if result.invalid_by_rule[rule]]
+    rules = list(INVALID_RULES) + \
+        [rule for rule in EXTRA_RULES if result.invalid_by_rule[rule]]
     print("\nINVALID RECORDS BREAKDOWN")
-    print_tree([(RULE_LABELS[rule], result.invalid_by_rule[rule], "") for rule in rules])
+    print_tree([(RULE_LABELS[rule], result.invalid_by_rule[rule], "")
+               for rule in rules])
 
-    print_breakdown("BREAKDOWN BY CATEGORY (valid records)", result.categories, result.valid_records)
-    print_breakdown("BREAKDOWN BY STATUS (valid records)", result.statuses, result.valid_records)
-    print_breakdown("BREAKDOWN BY COUNTRY (valid records)", result.countries, result.valid_records)
+    print_breakdown("BREAKDOWN BY CATEGORY (valid records)",
+                    result.categories, result.valid_records)
+    print_breakdown("BREAKDOWN BY STATUS (valid records)",
+                    result.statuses, result.valid_records)
+    print_breakdown("BREAKDOWN BY COUNTRY (valid records)",
+                    result.countries, result.valid_records)
 
     print("\nSATISFACTION INDEX (closed cases)")
     print(f"  Scored cases: {result.scored_cases} of {result.closed_cases}")
@@ -85,8 +90,10 @@ def print_report(result: AnalysisResult, source_name: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate and summarise a HealthCore incident CSV.")
-    parser.add_argument("csv_path", type=Path, help="Path to the incident CSV file")
+    parser = argparse.ArgumentParser(
+        description="Validate and summarise a HealthCore incident CSV.")
+    parser.add_argument("csv_path", type=Path,
+                        help="Path to the incident CSV file")
     args = parser.parse_args()
 
     try:
@@ -105,7 +112,8 @@ def main() -> int:
         answer = "n"
         print()
     if answer == "y":
-        Path("results.csv").write_text(result.to_csv(), encoding="utf-8", newline="")
+        Path("results.csv").write_text(
+            result.to_csv(), encoding="utf-8", newline="")
         print("Results saved to results.csv.")
     return 0
 

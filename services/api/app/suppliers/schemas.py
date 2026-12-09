@@ -9,6 +9,7 @@ VALID_CATEGORIES = [
     "billing_and_coding_software", "training_platforms"
 ]
 
+
 class SupplierBase(BaseModel):
     name: str
     country: Literal["USA", "UK"]
@@ -36,15 +37,19 @@ class SupplierBase(BaseModel):
             raise ValueError("Proveedores de UK deben tener currency = GBP")
         return self
 
+
 class SupplierCreate(SupplierBase):
     pass
+
 
 class SupplierResponse(SupplierBase):
     id: int
     updated_at: datetime
 
+
 class RateUpdate(BaseModel):
     monthly_rate: float = Field(..., gt=0)
+
 
 class StatusUpdate(BaseModel):
     status: Literal["active", "suspended"]
