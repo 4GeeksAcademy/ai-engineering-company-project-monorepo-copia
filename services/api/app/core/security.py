@@ -6,8 +6,13 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.hash import bcrypt
 
+import logging
+
 from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY
 from app.core.database import users_table
+
+
+logger = logging.getLogger(__name__)
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -72,7 +77,14 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict[str, Any
     except (JWTError, ValueError, TypeError):
         raise credentials_exception from None
 
-    user = users_table.get(doc_id=user_id)
+    try:
+        user = users_table.get(doc_id=user_id)
+    except Exception:
+        logger.error("Error interno del servidor", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error interno del servidor",
+        ) from None
     if user is None:
         raise credentials_exception
     user_data = dict(user)

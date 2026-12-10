@@ -33,9 +33,31 @@ const categoryLabel = (category: string) =>
   category.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 const getAuthHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
-  const token = localStorage.getItem("access_token");
+  let token: string | null = null;
+  try {
+    token = localStorage.getItem("access_token");
+  } catch {
+    token = null;
+  }
   if (!token) return extra;
   return { ...extra, Authorization: `Bearer ${token}` };
+};
+
+const httpErrorMessage = (status: number): string => {
+  if (status === 401) return "Tu sesión ha expirado. Inicia sesión de nuevo.";
+  if (status === 403) return "No tienes permisos para realizar esta acción.";
+  if (status === 404) return "No se encontró el recurso solicitado.";
+  if (status === 422) return "Los datos enviados no son válidos.";
+  if (status >= 500) return "El servidor tuvo un problema. Inténtalo de nuevo en unos segundos.";
+  return "No se pudo completar la solicitud. Inténtalo de nuevo.";
+};
+
+const safeParseJson = async (response: Response): Promise<Record<string, unknown>> => {
+  try {
+    return (await response.json()) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 };
 
 const fetchErrorMessage = (cause: unknown) => {
@@ -68,7 +90,7 @@ export default function Home() {
         window.location.href = "/auth/login";
         return;
       }
-      if (!response.ok) throw new Error(`La API respondió con HTTP ${response.status}`);
+      if (!response.ok) throw new Error(httpErrorMessage(response.status));
       setSuppliers(await response.json());
       setError("");
     } catch (cause) {
@@ -96,11 +118,15 @@ export default function Home() {
         headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(body),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail ?? "No se pudo actualizar el proveedor.");
+      if (response.status === 401) {
+        window.location.href = "/auth/login";
+        return;
+      }
+      const data = await safeParseJson(response);
+      if (!response.ok) throw new Error((data.detail as string) ?? "No se pudo actualizar el proveedor.");
       await loadSuppliers();
     } catch (cause) {
-      window.alert(fetchErrorMessage(cause));
+      setError(fetchErrorMessage(cause));
     }
   }
 
@@ -109,7 +135,7 @@ export default function Home() {
     if (value === null) return;
     const monthly_rate = Number(value);
     if (!Number.isFinite(monthly_rate) || monthly_rate <= 0) {
-      window.alert("Introduce una tarifa numérica mayor que cero.");
+      setError("Introduce una tarifa numérica mayor que cero.");
       return;
     }
     await updateSupplier(supplier.id, "rate", { monthly_rate });
@@ -144,19 +170,22 @@ export default function Home() {
         headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
-      const data = await response.json();
+      if (response.status === 401) {
+        window.location.href = "/auth/login";
+        return;
+      }
+      const data = await safeParseJson(response);
       if (!response.ok) {
         const detail = Array.isArray(data.detail)
-          ? data.detail.map((issue: { msg?: string }) => issue.msg).join("; ")
+          ? (data.detail as Array<{ msg?: string }>).map((issue) => issue.msg).join("; ")
           : data.detail;
-        throw new Error(detail ?? "No se pudo crear el proveedor.");
+        throw new Error((detail as string) ?? "No se pudo crear el proveedor.");
       }
       formElement.reset();
       setNewSupplierCountry("USA");
       await loadSuppliers();
-      window.alert("Proveedor registrado correctamente.");
     } catch (cause) {
-      window.alert(fetchErrorMessage(cause));
+      setError(fetchErrorMessage(cause));
     } finally {
       setSaving(false);
     }
@@ -210,7 +239,7 @@ export default function Home() {
               </label>
             </div>
           </div>
-          {error && <div className="m-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">No se pudo cargar la lista: {error}. Comprueba que la API esté activa en {API_URL}.</div>}
+          {error && <div className="m-5 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><span className="flex-1">{error}</span><button onClick={() => loadSuppliers()} className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition">Reintentar</button></div>}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3.5">Proveedor</th><th className="px-4 py-3.5">País</th><th className="px-4 py-3.5">Categorías</th><th className="px-4 py-3.5">Tarifa mensual</th><th className="px-4 py-3.5">Cumplimiento</th><th className="px-4 py-3.5">Estado</th><th className="px-5 py-3.5">Acciones</th></tr></thead>

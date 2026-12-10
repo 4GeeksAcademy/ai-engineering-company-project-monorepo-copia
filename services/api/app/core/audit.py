@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,5 +27,8 @@ def audit(
     }
     if detail:
         entry["detail"] = detail
-    with AUDIT_LOG_PATH.open("a", encoding="utf-8") as log:
-        log.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    try:
+        with AUDIT_LOG_PATH.open("a", encoding="utf-8") as log:
+            log.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        logging.error("Error al escribir el log de auditoría", exc_info=True)

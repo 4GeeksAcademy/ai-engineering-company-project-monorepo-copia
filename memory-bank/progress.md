@@ -1,5 +1,121 @@
 # Progress Log
 
+## 10 Dic 2026 — Fase 4: auditoría de gestión de errores (resiliencia)
+
+### Resumen
+
+Cuarta fase de la rama feature/error-handling-audit: los dos
+hallazgos de severidad ALTO que quedaban abiertos en el informe.
+
+### Cambios
+
+- auth/router.py: la llamada a send_reset_email() en forgot_password
+  está protegida con try/except; un fallo del servicio de email ya
+  no rompe el endpoint (sigue respondiendo 200 por seguridad) y se
+  registra en el log con logger.warning.
+- core/security.py: la lectura de users_table en get_current_user
+  está protegida con try/except; un error de base de datos responde
+  500 genérico ("Error interno del servidor") al cliente y registra
+  el detalle real en el log. La verificación JWT no se modificó.
+
+### Verificación
+
+- uv run python -m compileall -q . → 0 errores.
+- uv run python -m pytest -q → 25 passed.
+
+### Estado
+
+- ✅ Fase 4 implementada, pendiente de commit (esperando confirmación).
+
+## 10 Dic 2026 — Fase 3: auditoría de gestión de errores (frontend)
+
+### Resumen
+
+Tercera fase de la rama feature/error-handling-audit: estados de
+carga/error/éxito en la UI del directorio de proveedores.
+
+### Cambios
+
+- suppliers/page.tsx: eliminados los 4 window.alert; los errores
+  ahora se muestran en el estado `error` de la página.
+- suppliers/page.tsx: añadido botón "Reintentar" junto al mensaje de
+  error, que vuelve a llamar a loadSuppliers().
+- suppliers/page.tsx: detección de HTTP 401 añadida a updateSupplier
+  y createSupplier (redirige a /auth/login, igual que loadSuppliers).
+- suppliers/page.tsx: nuevo helper httpErrorMessage() que traduce
+  códigos HTTP a mensajes en español (sin exponer códigos en la UI).
+- suppliers/page.tsx: nuevo helper safeParseJson() para parsear
+  respuestas sin romperse si el cuerpo no es JSON.
+- suppliers/page.tsx: localStorage.getItem protegido con try/catch
+  en getAuthHeaders().
+- auth/login/page.tsx: localStorage.setItem protegido con try/catch;
+  si falla muestra error y no redirige.
+
+### Verificación
+
+- npx next build → Compiled successfully.
+- Prueba manual: con la API apagada muestra "El servidor tuvo un
+  problema..." con botón Reintentar; al reactivar la API, Reintentar
+  recarga la tabla (15 proveedores). Redirección 401 a /auth/login
+  verificada.
+
+### Estado
+
+- ✅ Fase 3 implementada, pendiente de commit (esperando confirmación).
+
+## 09 Dic 2026 — Fase 2: auditoría de gestión de errores (secretos en logs)
+
+### Resumen
+
+Segunda fase de la rama feature/error-handling-audit: eliminada la
+filtración de datos sensibles en los logs del servicio de email.
+
+### Cambios
+
+- core/email_service.py: el log cuando falta RESEND_API_KEY ya no
+  imprime el enlace de reseteo, el token ni el email del destinatario;
+  ahora solo registra un mensaje genérico de "modo desarrollo".
+- core/email_service.py: la respuesta de Resend ya no se registra con
+  resp.text completo, solo con el código de estado HTTP.
+
+### Verificación
+
+- uv run python -m compileall -q . → 0 errores.
+- uv run python -m pytest -q → 25 passed.
+
+### Estado
+
+- ✅ Fase 2 implementada, pendiente de commit (esperando confirmación).
+
+## 09 Dic 2026 — Fase 1: auditoría de gestión de errores (backend)
+
+### Resumen
+
+Primera fase de la rama feature/error-handling-audit, con los hallazgos
+CRÍTICO/ALTO del backend de la auditoría de manejo de errores.
+
+### Cambios
+
+- incidents/router.py: eliminado código muerto tras el return de
+  export_results (segundo bloque inalcanzable de exportación de filas
+  inválidas).
+- auth/router.py: imports diferidos (get_user_by_email, UserUpdate,
+  update_user) movidos al inicio del archivo; timedelta movido de la
+  última línea al inicio; eliminado el noqa: E402.
+- core/audit.py: escritura del log de auditoría envuelta en try/except
+  (un fallo de disco/permisos ya no tumba la request).
+- seed.py e init_db.py: lógica principal envuelta en try/except con
+  mensaje a sys.stderr y sys.exit(1) en caso de error.
+
+### Verificación
+
+- uv run python -m compileall -q . → 0 errores.
+- uv run python -m pytest -q → 25 passed.
+
+### Estado
+
+- ✅ Fase 1 implementada, pendiente de commit (esperando confirmación).
+
 ## 09 Dic 2026 — Bugfix: página de suppliers no enviaba Authorization Bearer
 
 ### Resumen
