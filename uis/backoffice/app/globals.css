@@ -48,6 +48,12 @@ a { color: inherit; }
 .topbar-context { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
 
+.topbar-nav { display: flex; align-items: center; gap: 18px; }
+.topbar-nav a { color: var(--muted); font-size: 11px; font-weight: 700; text-decoration: none; letter-spacing: 0.02em; }
+.topbar-nav a:hover { color: var(--green); }
+.topbar-nav a:last-child { padding: 5px 11px; border: 1px solid var(--line); color: var(--green); border-radius: 4px; }
+.topbar-nav a:last-child:hover { border-color: var(--green); background: var(--green-soft); }
+
 .page-heading { padding: 46px 0 30px; }
 .eyebrow, .panel-kicker { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 0.09em; }
 .eyebrow { margin: 0 0 12px; }
@@ -142,8 +148,11 @@ td:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
 
 @media (max-width: 600px) {
   .workspace { width: calc(100% - 32px); }
-  .topbar { height: 62px; }
+  .topbar { height: auto; min-height: 62px; flex-wrap: wrap; gap: 6px; padding: 10px 0; }
   .topbar-context { font-size: 8px; }
+  .topbar-nav { gap: 12px; }
+  .topbar-nav a { font-size: 10px; }
+  .topbar-nav a:last-child { padding: 4px 9px; }
   .page-heading { padding: 34px 0 22px; }
   .heading-row { align-items: flex-start; flex-direction: column; gap: 16px; }
   h1 { font-size: 30px; }
