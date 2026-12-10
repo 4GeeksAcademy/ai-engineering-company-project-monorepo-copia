@@ -1,5 +1,29 @@
 # Progress Log
 
+## 09 Dic 2026 — Fase 2: auditoría de gestión de errores (secretos en logs)
+
+### Resumen
+
+Segunda fase de la rama feature/error-handling-audit: eliminada la
+filtración de datos sensibles en los logs del servicio de email.
+
+### Cambios
+
+- core/email_service.py: el log cuando falta RESEND_API_KEY ya no
+  imprime el enlace de reseteo, el token ni el email del destinatario;
+  ahora solo registra un mensaje genérico de "modo desarrollo".
+- core/email_service.py: la respuesta de Resend ya no se registra con
+  resp.text completo, solo con el código de estado HTTP.
+
+### Verificación
+
+- uv run python -m compileall -q . → 0 errores.
+- uv run python -m pytest -q → 25 passed.
+
+### Estado
+
+- ✅ Fase 2 implementada, pendiente de commit (esperando confirmación).
+
 ## 09 Dic 2026 — Fase 1: auditoría de gestión de errores (backend)
 
 ### Resumen
