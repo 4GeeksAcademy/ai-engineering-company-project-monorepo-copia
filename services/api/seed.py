@@ -1,5 +1,8 @@
-from app.core.database import suppliers_table
 from datetime import datetime
+
+from app.auth.schemas import UserCreate
+from app.auth.users import create_user, get_user_by_email
+from app.core.database import suppliers_table
 
 SUPPLIERS_SEED = [
     {"name": "McKesson Medical Supplies", "country": "USA", "categories": ["medical_supplies"], "monthly_rate": 4200.0, "currency": "USD", "status": "active", "compliance_agreement": "BAA",
@@ -34,8 +37,14 @@ SUPPLIERS_SEED = [
         "currency": "GBP", "status": "active", "compliance_agreement": "DPA", "contact_email": "procurement@nuffieldhealth.com"}
 ]
 
+DEMO_USER = {
+    "email": "profesor.demo@ejemplo.com",
+    "full_name": "Profesor Demo",
+    "password": "Demo-Proveedores-2026",
+}
 
-def main():
+
+def seed_suppliers():
     if len(suppliers_table) > 0:
         print(
             f"⚠️ La base de datos ya tiene {len(suppliers_table)} proveedores. No se insertaron duplicados.")
@@ -47,6 +56,20 @@ def main():
         suppliers_table.insert(supplier)
 
     print(f"✅ Se insertaron {len(SUPPLIERS_SEED)} proveedores exitosamente.")
+
+
+def seed_demo_user():
+    if get_user_by_email(DEMO_USER["email"]) is not None:
+        print(f"ℹ️ El usuario demo ya existe: {DEMO_USER['email']}")
+        return
+
+    create_user(UserCreate(**DEMO_USER))
+    print(f"✅ Usuario demo creado: {DEMO_USER['email']}")
+
+
+def main():
+    seed_suppliers()
+    seed_demo_user()
 
 
 if __name__ == "__main__":
