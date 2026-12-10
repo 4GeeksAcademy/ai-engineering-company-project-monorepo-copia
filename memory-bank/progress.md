@@ -1,5 +1,34 @@
 # Progress Log
 
+## 09 Dic 2026 — Fase 1: auditoría de gestión de errores (backend)
+
+### Resumen
+
+Primera fase de la rama feature/error-handling-audit, con los hallazgos
+CRÍTICO/ALTO del backend de la auditoría de manejo de errores.
+
+### Cambios
+
+- incidents/router.py: eliminado código muerto tras el return de
+  export_results (segundo bloque inalcanzable de exportación de filas
+  inválidas).
+- auth/router.py: imports diferidos (get_user_by_email, UserUpdate,
+  update_user) movidos al inicio del archivo; timedelta movido de la
+  última línea al inicio; eliminado el noqa: E402.
+- core/audit.py: escritura del log de auditoría envuelta en try/except
+  (un fallo de disco/permisos ya no tumba la request).
+- seed.py e init_db.py: lógica principal envuelta en try/except con
+  mensaje a sys.stderr y sys.exit(1) en caso de error.
+
+### Verificación
+
+- uv run python -m compileall -q . → 0 errores.
+- uv run python -m pytest -q → 25 passed.
+
+### Estado
+
+- ✅ Fase 1 implementada, pendiente de commit (esperando confirmación).
+
 ## 09 Dic 2026 — Bugfix: página de suppliers no enviaba Authorization Bearer
 
 ### Resumen

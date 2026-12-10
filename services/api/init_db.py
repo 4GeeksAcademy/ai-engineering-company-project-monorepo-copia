@@ -1,3 +1,5 @@
+import sys
+
 from tinydb import TinyDB
 
 
@@ -9,4 +11,8 @@ def initialize_database():
 
 
 if __name__ == "__main__":
-    initialize_database()
+    try:
+        initialize_database()
+    except Exception as e:
+        print(f"Error al inicializar la base de datos: {e}", file=sys.stderr)
+        sys.exit(1)
