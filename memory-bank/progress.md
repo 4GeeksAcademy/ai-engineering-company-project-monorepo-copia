@@ -1,5 +1,41 @@
 # Progress Log
 
+## 10 Dic 2026 — Fase 3: auditoría de gestión de errores (frontend)
+
+### Resumen
+
+Tercera fase de la rama feature/error-handling-audit: estados de
+carga/error/éxito en la UI del directorio de proveedores.
+
+### Cambios
+
+- suppliers/page.tsx: eliminados los 4 window.alert; los errores
+  ahora se muestran en el estado `error` de la página.
+- suppliers/page.tsx: añadido botón "Reintentar" junto al mensaje de
+  error, que vuelve a llamar a loadSuppliers().
+- suppliers/page.tsx: detección de HTTP 401 añadida a updateSupplier
+  y createSupplier (redirige a /auth/login, igual que loadSuppliers).
+- suppliers/page.tsx: nuevo helper httpErrorMessage() que traduce
+  códigos HTTP a mensajes en español (sin exponer códigos en la UI).
+- suppliers/page.tsx: nuevo helper safeParseJson() para parsear
+  respuestas sin romperse si el cuerpo no es JSON.
+- suppliers/page.tsx: localStorage.getItem protegido con try/catch
+  en getAuthHeaders().
+- auth/login/page.tsx: localStorage.setItem protegido con try/catch;
+  si falla muestra error y no redirige.
+
+### Verificación
+
+- npx next build → Compiled successfully.
+- Prueba manual: con la API apagada muestra "El servidor tuvo un
+  problema..." con botón Reintentar; al reactivar la API, Reintentar
+  recarga la tabla (15 proveedores). Redirección 401 a /auth/login
+  verificada.
+
+### Estado
+
+- ✅ Fase 3 implementada, pendiente de commit (esperando confirmación).
+
 ## 09 Dic 2026 — Fase 2: auditoría de gestión de errores (secretos en logs)
 
 ### Resumen
