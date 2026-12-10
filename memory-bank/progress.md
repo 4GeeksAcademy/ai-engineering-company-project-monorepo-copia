@@ -1,5 +1,32 @@
 # Progress Log
 
+## 10 Dic 2026 — Fase 4: auditoría de gestión de errores (resiliencia)
+
+### Resumen
+
+Cuarta fase de la rama feature/error-handling-audit: los dos
+hallazgos de severidad ALTO que quedaban abiertos en el informe.
+
+### Cambios
+
+- auth/router.py: la llamada a send_reset_email() en forgot_password
+  está protegida con try/except; un fallo del servicio de email ya
+  no rompe el endpoint (sigue respondiendo 200 por seguridad) y se
+  registra en el log con logger.warning.
+- core/security.py: la lectura de users_table en get_current_user
+  está protegida con try/except; un error de base de datos responde
+  500 genérico ("Error interno del servidor") al cliente y registra
+  el detalle real en el log. La verificación JWT no se modificó.
+
+### Verificación
+
+- uv run python -m compileall -q . → 0 errores.
+- uv run python -m pytest -q → 25 passed.
+
+### Estado
+
+- ✅ Fase 4 implementada, pendiente de commit (esperando confirmación).
+
 ## 10 Dic 2026 — Fase 3: auditoría de gestión de errores (frontend)
 
 ### Resumen

@@ -86,7 +86,11 @@ def forgot_password(body: ForgotPasswordRequest) -> ForgotPasswordResponse:
         exp = (datetime.now(timezone.utc) + timedelta(minutes=30)).timestamp()
         create_password_reset(user_id, token, exp)
         reset_link = f"{FRONTEND_URL}/auth/reset-password?token={token}"
-        send_reset_email(str(body.email), reset_link)
+        try:
+            send_reset_email(str(body.email), reset_link)
+        except Exception:
+            logger.warning(
+                "No se pudo enviar el email de reseteo", exc_info=True)
     return ForgotPasswordResponse()
 
 
