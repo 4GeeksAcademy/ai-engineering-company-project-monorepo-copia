@@ -54,7 +54,8 @@ class ChangePasswordRequest(BaseModel):
 
 @router.post("/login", response_model=TokenResponse)
 def login(form_data: OAuth2PasswordRequestForm = Depends()):
-    user = get_user_by_email(form_data.username)
+    email = form_data.username.strip().lower()
+    user = get_user_by_email(email)
     if user is None or not verify_password(form_data.password, user["hashed_password"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -80,7 +81,8 @@ def forgot_password(body: ForgotPasswordRequest) -> ForgotPasswordResponse:
     """Solicita un enlace de reseteo de contraseña. Siempre responde 200 por seguridad."""
     from app.auth.users import get_user_by_email
 
-    user = get_user_by_email(str(body.email))
+    email = str(body.email).strip().lower()
+    user = get_user_by_email(email)
     if user is not None:
         from app.auth.schemas import UserUpdate
         from app.auth.users import update_user
@@ -90,7 +92,7 @@ def forgot_password(body: ForgotPasswordRequest) -> ForgotPasswordResponse:
         exp = (datetime.now(timezone.utc) + timedelta(minutes=30)).timestamp()
         create_password_reset(user_id, token, exp)
         reset_link = f"{FRONTEND_URL}/auth/reset-password?token={token}"
-        send_reset_email(str(body.email), reset_link)
+        send_reset_email(email, reset_link)
     return ForgotPasswordResponse()
 
 
