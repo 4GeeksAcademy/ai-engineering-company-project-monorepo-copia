@@ -41,4 +41,11 @@ def get_user(user_id: int, current_user: dict[str, Any] = Depends(get_current_us
 @router.put("/{user_id}", response_model=UserResponse)
 def update_user(user_id: int, updates: UserUpdate, current_user: dict[str, Any] = Depends(get_current_user)):
     _ensure_self_or_admin(user_id, current_user)
+    # Solo admin puede cambiar el rol. Si un usuario no-admin incluye
+    # "role" en el body, se rechaza aunque sea su propio perfil.
+    if updates.role is not None and current_user.get("role") != UserRole.admin.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No autorizado para cambiar el rol",
+        )
     return user_service.update_user(user_id, updates)

@@ -282,3 +282,36 @@ Implementación del flujo de reseteo de contraseña en 3 endpoints + tests + fro
 ### Pendiente (próximos pasos)
 
 - Reestructuración del backend `services/api/` según `docs/ARQUITECTURA_PROPUESTA.md` (a la espera de merge del PR #5).
+
+---
+
+## 15 Dic 2026 — AUTH-088 + API-042: batería de tests del backend (rama feature/auth-088-tests)
+
+### Resumen
+
+- Rama `feature/auth-088-tests` creada desde `main` en el Codespace; la copia local no se tocó.
+- **AUTH-088 (obligatorio):** plan de pruebas escrito en `TESTING.md` ANTES de los tests; 9 módulos + `conftest.py`; la suite quedó en **95 tests** con cobertura `app.auth` + `app.core.security` = **98%** (objetivo ≥70%).
+- **API-042 (extra):** 2 módulos nuevos (`test_suppliers.py`, `test_incidents_endpoints.py`), **19 tests**; cobertura `app.suppliers` **93%** y `app.incidents` **97%** (objetivo ≥60%).
+- Suite final: **114 passed, 2 warnings** (deprecaciones preexistentes de `on_event` en `app/main.py`, no introducidas por esta rama).
+- FE-019 (Jest frontend): no realizado; el enunciado pide dos tickets y ya están cubiertos con dos de backend.
+- Desarrollo asistido por IA (agente del Codespace), ejecutado paso a paso con revisión del desarrollador.
+
+### Bugs detectados por la batería (protocolo rojo → causa raíz → fix → verde)
+
+1. **Login sin normalizar email** — `POST /auth/login` con `Test@Example.com` devolvía 401 en vez de 200. Corregido en `app/auth/router.py` con `.strip().lower()`.
+2. **Forgot-password sin normalizar email** — mismo caso en `POST /auth/forgot-password`. Corregido en `app/auth/router.py` con `.strip().lower()`.
+3. **Escalada de privilegios** — un usuario normal se auto-promovía a admin con `PUT /users/{id}` `{"role": "admin"}` (200 en vez de 403). Corregido en `app/auth/users_router.py`: el cambio de `role` es solo para admin.
+
+### Archivos tocados
+
+- Nuevos: `TESTING.md` (plan, bugs, resultados), `services/api/tests/` (`conftest.py` + 11 archivos de test).
+- Modificados: `services/api/app/auth/router.py`, `services/api/app/auth/users_router.py`, `services/api/pyproject.toml` (deps de testing + `pythonpath`), `services/api/uv.lock`, `.gitignore` (añadido `.coverage`).
+- No commiteados a propósito: `pnpm-lock.yaml`, `pnpm-workspace.yaml` (artefactos ajenos a estos tickets).
+
+### Verificaciones
+
+- ✅ `uv run python -m compileall -q app tests`: sin errores de sintaxis.
+- ✅ `uv run pytest`: 114 passed.
+- ✅ Cobertura auth: 98% (≥70% exigido).
+- ✅ Ningún secret en el commit: `.env` y `db.json` ignorados por `.gitignore`.
+- ✅ **Commit en `feature/auth-088-tests`** con esta entrada (confirmación del desarrollador obtenida el 15 Dic 2026).
