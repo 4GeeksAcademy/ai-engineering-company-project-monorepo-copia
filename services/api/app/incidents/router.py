@@ -63,15 +63,3 @@ def export_results(
         headers={
             "Content-Disposition": 'attachment; filename="resultados_healthcore.csv"'},
     )
-
-    lines = ["incident_id,problems"]
-    for row in latest_result.invalid_rows:
-        problems = "; ".join(row["problems"])
-        lines.append(f'{row["incident_id"]},{problems}')
-    body = "\n".join(lines)
-
-    return Response(
-        content=body,
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=invalid-rows.csv"},
-    )

@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
@@ -16,7 +16,7 @@ from app.core.security import (
 )
 from app.auth.service import create_password_reset, get_password_reset, mark_password_reset_used
 from app.auth.profiles import get_profile_by_user_id
-from app.auth.users import get_user_by_email
+from app.auth.users import get_user_by_email, update_user
 
 logger = logging.getLogger(__name__)
 
@@ -78,19 +78,19 @@ def get_me(current_user: dict = Depends(get_current_user)):
 @router.post("/forgot-password", status_code=status.HTTP_200_OK)
 def forgot_password(body: ForgotPasswordRequest) -> ForgotPasswordResponse:
     """Solicita un enlace de reseteo de contraseña. Siempre responde 200 por seguridad."""
-    from app.auth.users import get_user_by_email
 
     user = get_user_by_email(str(body.email))
     if user is not None:
-        from app.auth.schemas import UserUpdate
-        from app.auth.users import update_user
-
         user_id = user["id"]
         token = create_password_reset_token(user_id)
         exp = (datetime.now(timezone.utc) + timedelta(minutes=30)).timestamp()
         create_password_reset(user_id, token, exp)
         reset_link = f"{FRONTEND_URL}/auth/reset-password?token={token}"
-        send_reset_email(str(body.email), reset_link)
+        try:
+            send_reset_email(str(body.email), reset_link)
+        except Exception:
+            logger.warning(
+                "No se pudo enviar el email de reseteo", exc_info=True)
     return ForgotPasswordResponse()
 
 
@@ -107,9 +107,6 @@ def reset_password(body: ResetPasswordRequest) -> dict:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Token inválido o expirado")
 
-    from app.auth.schemas import UserUpdate
-    from app.auth.users import update_user
-
     update_user(user_id, UserUpdate(password=body.new_password))
     mark_password_reset_used(record["id"])
     return {"message": "Contraseña actualizada correctamente"}
@@ -122,12 +119,5 @@ def change_password(body: ChangePasswordRequest, current_user: dict = Depends(ge
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail="La contraseña actual no es correcta")
 
-    from app.auth.schemas import UserUpdate
-    from app.auth.users import update_user
-
     update_user(current_user["id"], UserUpdate(password=body.new_password))
     return {"message": "Contraseña actualizada correctamente"}
-
-
-# Necesario para evitar NameError por el uso diferido de timedelta
-from datetime import timedelta  # noqa: E402

@@ -35,7 +35,12 @@ export default function LoginPage() {
       }
 
       const data = await response.json();
-      localStorage.setItem("access_token", data.access_token);
+      try {
+        localStorage.setItem("access_token", data.access_token);
+      } catch {
+        setError("Tu navegador no permite guardar la sesión.");
+        return;
+      }
       window.location.href = "/";
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo conectar con el servidor.");

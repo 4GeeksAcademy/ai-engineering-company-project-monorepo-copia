@@ -1,5 +1,7 @@
-from app.core.database import suppliers_table
+import sys
 from datetime import datetime
+
+from app.core.database import suppliers_table
 
 SUPPLIERS_SEED = [
     {"name": "McKesson Medical Supplies", "country": "USA", "categories": ["medical_supplies"], "monthly_rate": 4200.0, "currency": "USD", "status": "active", "compliance_agreement": "BAA",
@@ -50,4 +52,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        print(f"Error al ejecutar seed.py: {e}", file=sys.stderr)
+        sys.exit(1)

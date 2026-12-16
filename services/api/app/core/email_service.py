@@ -20,11 +20,7 @@ def send_reset_email(to_email: str, reset_link: str) -> bool:
     """
     if not RESEND_API_KEY:
         logger.info(
-            "⚠️  RESEND_API_KEY no configurada. Link de reseteo:\n"
-            "    Email: %s\n"
-            "    Link : %s",
-            to_email,
-            reset_link,
+            "⚠️  RESEND_API_KEY no configurada. El email de reseteo no se envió (modo desarrollo)."
         )
         return False
 
@@ -46,8 +42,7 @@ def send_reset_email(to_email: str, reset_link: str) -> bool:
             if resp.status_code == 200:
                 logger.info("Email de reseteo enviado a %s", to_email)
                 return True
-            logger.warning("Resend respondió HTTP %s: %s",
-                           resp.status_code, resp.text)
+            logger.warning("Resend respondió HTTP %s", resp.status_code)
             return False
     except httpx.TimeoutException:
         logger.warning("Timeout al enviar email a %s", to_email)
