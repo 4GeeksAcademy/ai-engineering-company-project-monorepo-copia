@@ -245,11 +245,22 @@ curl -X POST http://127.0.0.1:8000/auth/reset-password \
 
 ### Tests
 
-Desde `services/api`, con el entorno instalado:
+Los tests están en `services/api/tests/`:
+
+- `test_auth.py` — autenticación (login, reset, cambio de contraseña)
+- `test_incidents_api.py` — endpoints de análisis/exportación de incidencias
+- `test_incidents_analysis.py` — lógica de análisis CSV
+- `conftest.py` — fixtures compartidos (aísla `db.json` durante la sesión)
+
+Ejecutarlos desde `services/api`:
 
 ```bash
-uv run python -m unittest discover -s tests -v
+cd services/api
+uv sync
+uv run python -m pytest -q
 ```
+
+Resultado esperado: `25 passed`.
 
 ---
 
