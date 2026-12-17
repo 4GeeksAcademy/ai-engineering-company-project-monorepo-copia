@@ -173,7 +173,10 @@ export default function Home() {
               <h1 className="text-lg font-bold">Directorio de proveedores</h1>
             </div>
           </div>
-          <span className="hidden rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 sm:inline-flex">Operaciones · Backoffice</span>
+          <nav className="flex items-center gap-4">
+            <a href="/" className="text-sm font-medium text-teal-700 underline-offset-2 hover:underline">← Analizador de incidencias</a>
+            <span className="hidden rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 sm:inline-flex">Operaciones · Backoffice</span>
+          </nav>
         </div>
       </header>
 

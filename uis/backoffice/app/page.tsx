@@ -208,6 +208,10 @@ export default function IncidentsPage() {
           <span className="brand-mark" aria-hidden="true">H</span>
           <span>HealthCore<span className="brand-divider">/</span>Digital</span>
         </a>
+        <nav className="topbar-nav">
+          <a href="/suppliers">Directorio de proveedores</a>
+          <a href="/auth/login">Iniciar sesión</a>
+        </nav>
         <div className="topbar-context">
           <span className="status-dot" aria-hidden="true" />
           OPERACIONES INTERNAS

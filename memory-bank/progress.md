@@ -1,5 +1,35 @@
 # Progress Log
 
+## 10 Dic 2026 — Navegación entre vistas del backoffice
+
+### Resumen
+
+Feedback del profe en el proyecto "Directorio de Proveedores": desde
+la página de análisis de incidencias no había forma de llegar al
+Directorio de proveedores ni al login.
+
+### Cambios
+
+- app/page.tsx: añadido <nav> en el encabezado con enlaces
+  "Directorio de proveedores" (/suppliers) e "Iniciar sesión"
+  (/auth/login).
+- app/globals.css: estilos .topbar-nav (desktop) y ajuste del
+  topbar en móvil (≤600px: height auto + flex-wrap) para que los
+  enlaces no se salgan.
+
+### Verificación
+
+- npx next build → Compiled successfully.
+- Prueba manual: / → enlace → login (401) → sesión iniciada →
+  /suppliers con 15 proveedores; vista móvil sin roturas.
+
+### Estado
+
+- ✅ Navegación implementada, pendiente de commit (esperando
+  confirmación).
+
+---
+
 ## 09 Dic 2026 — Bugfix: página de suppliers no enviaba Authorization Bearer
 
 ### Resumen
