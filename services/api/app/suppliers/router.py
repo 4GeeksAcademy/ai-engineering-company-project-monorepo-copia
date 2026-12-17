@@ -33,22 +33,21 @@ def get_supplier_endpoint(supplier_id: int, current_user: dict = Depends(get_cur
     return result
 
 
-@router.patch("/{supplier_id}/{field}", response_model=SupplierResponse)
-def patch_supplier(supplier_id: int, field: str, body: RateUpdate | StatusUpdate, current_user: dict = Depends(get_current_user)):
-    if field not in ("rate", "status"):
-        raise HTTPException(
-            status_code=400, detail="Campo no válido. Usa 'rate' o 'status'.")
-    update_data: dict[str, object] = {"updated_at": datetime.now().isoformat()}
-    if field == "rate":
-        if not isinstance(body, RateUpdate):
-            raise HTTPException(
-                status_code=400, detail="Body debe contener monthly_rate")
-        update_data["monthly_rate"] = body.monthly_rate
-    else:
-        if not isinstance(body, StatusUpdate):
-            raise HTTPException(
-                status_code=400, detail="Body debe contener status")
-        update_data["status"] = body.status
+@router.patch("/{supplier_id}/rate", response_model=SupplierResponse)
+def patch_supplier_rate(supplier_id: int, body: RateUpdate, current_user: dict = Depends(get_current_user)):
+    update_data: dict[str, object] = {
+        "monthly_rate": body.monthly_rate,
+        "updated_at": datetime.now().isoformat(),
+    }
+    result = update_supplier(supplier_id, update_data)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    return result
+
+
+@router.patch("/{supplier_id}/status", response_model=SupplierResponse)
+def patch_supplier_status(supplier_id: int, body: StatusUpdate, current_user: dict = Depends(get_current_user)):
+    update_data: dict[str, object] = {"status": body.status}
     result = update_supplier(supplier_id, update_data)
     if result is None:
         raise HTTPException(status_code=404, detail="Proveedor no encontrado")

@@ -1,7 +1,5 @@
 from datetime import datetime
 
-from app.auth.schemas import UserCreate
-from app.auth.users import create_user, get_user_by_email
 from app.core.database import suppliers_table
 
 SUPPLIERS_SEED = [
@@ -59,6 +57,13 @@ def seed_suppliers():
 
 
 def seed_demo_user():
+    try:
+        from app.auth.schemas import UserCreate
+        from app.auth.users import create_user, get_user_by_email
+    except RuntimeError:
+        print("⚠️  SECRET_KEY no configurada. No se creó el usuario demo.")
+        return
+
     if get_user_by_email(DEMO_USER["email"]) is not None:
         print(f"ℹ️ El usuario demo ya existe: {DEMO_USER['email']}")
         return
