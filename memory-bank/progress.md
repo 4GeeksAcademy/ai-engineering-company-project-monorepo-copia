@@ -1,5 +1,43 @@
 # Progress Log
 
+## 21 Dic 2026 — Correcciones PR #9 «Directorio de Proveedores — API con Almacenamiento Ligero»
+
+### Resumen
+
+Aplicadas las 9 correcciones solicitadas por el code review del PR #9.
+
+### Cambios
+
+1. **`uis/backoffice/app/auth/login/page.tsx`**: `window.location.href = "/"` → `router.push("/")`. Añadido `useRouter` y `const router = useRouter()`.
+
+2. **`uis/backoffice/app/page.tsx`**: 3 enlaces `<a href="...">` → `<Link href="...">` de `next/link`. Importado `Link`.
+
+3. **`uis/backoffice/app/suppliers/page.tsx`**: Enlace de vuelta `<a>` → `<Link>`. Manejo de 401: `window.location.href` → `router.push`. En `updateSupplier`, parseo seguro de `error.detail` (string o array). Mensajes específicos: 401 → `router.push("/auth/login")`; API sin responder → «No se pudo actualizar: comprueba que la API esté activa en el puerto 8000».
+
+4. **`services/api/tests/test_auth.py`**: En `setUpClass`, respaldo de `db.json` en bytes. Añadido `tearDownClass` que restaura esos bytes o borra el fichero si no existía antes. Importado `pathlib.Path`.
+
+5. **`services/api/tests/test_incidents_api.py`**: Mismo respaldo/restauración con `DB_PATH` en `setUpClass`/`tearDownClass`.
+
+6. **`services/api/seed.py`**: Añadida función `_configurar_stdout()` que aplica `stream.reconfigure(encoding="utf-8", errors="replace")` a `sys.stdout` y `sys.stderr`.
+
+7. **`scripts/analyze.py`**: En `main()`, antes del argparse, aplicado el mismo reconfigure UTF-8 a `sys.stdout` y `sys.stderr`.
+
+8. **`README.md` (raíz)**: Corregido el párrafo sobre `NEXT_PUBLIC_API_URL`: el frontend habla con la API por rewrites de Next (`/api/...` → `http://127.0.0.1:8000/...`), no requiere variable de entorno. Si se sobreescribe, debe apuntar a Next (`http://localhost:3000`), nunca al puerto 8000.
+
+9. **`uis/backoffice/README.md`**: Reemplazado arranque obsoleto de la API por `uv sync`, `uv run seed`, `uv run uvicorn app.main:app --reload`. Indicado que el seed crea 15 proveedores y usuario demo.
+
+### Verificación
+
+- `cd services/api && uv run --with pytest python -m pytest -q` → **25 passed**.
+- `db.json` post-tests: `suppliers=15 users=1` ✅
+- `cd uis/backoffice && npm run build` → **Compiled successfully** (6 rutas).
+
+### Estado
+
+- ✅ Correcciones aplicadas, pendiente de commit (esperando confirmación del alumno).
+
+---
+
 ## 10 Dic 2026 — Navegación entre vistas del backoffice
 
 ### Resumen

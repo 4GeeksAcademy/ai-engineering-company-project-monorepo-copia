@@ -1,3 +1,4 @@
+import sys
 from datetime import datetime
 
 from app.core.database import suppliers_table
@@ -72,7 +73,16 @@ def seed_demo_user():
     print(f"✅ Usuario demo creado: {DEMO_USER['email']}")
 
 
+def _configurar_stdout():
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except AttributeError:
+            pass
+
+
 def main():
+    _configurar_stdout()
     seed_suppliers()
     seed_demo_user()
 

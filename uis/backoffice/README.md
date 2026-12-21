@@ -1,6 +1,6 @@
 # Backoffice de HealthCore
 
-Interfaz web (Next.js) para analizar el fichero de incidencias: se sube el CSV, se ve el resumen en pantalla y se exportan los resultados. **No requiere inicio de sesión.**
+Interfaz web (Next.js) para analizar el fichero de incidencias y gestionar el directorio de proveedores.
 
 ## Requisitos
 
@@ -13,11 +13,12 @@ Interfaz web (Next.js) para analizar el fichero de incidencias: se sube el CSV, 
 
    ```bash
    cd services/api
-   python3 -m venv .venv
-   source .venv/bin/activate
-   python -m pip install -e .
-   python -m uvicorn api.main:app --app-dir src --host 127.0.0.1 --port 8000
+   uv sync
+   uv run seed
+   uv run uvicorn app.main:app --reload
    ```
+
+   El seed crea 15 proveedores y el usuario demo `profesor.demo@ejemplo.com` / `Demo-Proveedores-2026`.
 
 2. En otra terminal, arranca el backoffice:
 

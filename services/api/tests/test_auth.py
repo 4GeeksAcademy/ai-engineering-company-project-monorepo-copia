@@ -10,6 +10,7 @@ Uses the real db.json but cleans it in setUp/tearDown to isolate state.
 
 import os
 import unittest
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from tinydb import TinyDB, Query
@@ -23,6 +24,8 @@ USER_PASSWORD = "S3cur3P@ss!"
 
 _q = Query()
 
+DB_PATH = Path("db.json")
+
 
 class AuthEndpointsTestCase(unittest.TestCase):
     """End-to-end tests for forgot-password, reset-password, change-password."""
@@ -30,6 +33,14 @@ class AuthEndpointsTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
+        cls._db_backup = DB_PATH.read_bytes() if DB_PATH.exists() else None
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._db_backup is not None:
+            DB_PATH.write_bytes(cls._db_backup)
+        elif DB_PATH.exists():
+            DB_PATH.unlink()
 
     def setUp(self):
         """Clean the database entirely, then seed one user."""

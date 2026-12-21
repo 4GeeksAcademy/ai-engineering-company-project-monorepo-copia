@@ -90,6 +90,12 @@ def print_report(result: AnalysisResult, source_name: str) -> None:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except AttributeError:
+            pass
+
     parser = argparse.ArgumentParser(
         description="Validate and summarise a HealthCore incident CSV.")
     parser.add_argument("csv_path", type=Path,

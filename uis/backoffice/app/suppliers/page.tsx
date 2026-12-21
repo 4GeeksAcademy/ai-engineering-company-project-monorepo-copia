@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 type Supplier = {
   id: number;
@@ -46,6 +48,7 @@ const fetchErrorMessage = (cause: unknown) => {
 };
 
 export default function Home() {
+  const router = useRouter();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [country, setCountry] = useState("");
   const [category, setCategory] = useState("");
@@ -65,7 +68,7 @@ export default function Home() {
         headers: getAuthHeaders(),
       });
       if (response.status === 401) {
-        window.location.href = "/auth/login";
+        router.push("/auth/login");
         return;
       }
       if (!response.ok) throw new Error(`La API respondió con HTTP ${response.status}`);
@@ -97,10 +100,26 @@ export default function Home() {
         body: JSON.stringify(body),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.detail ?? "No se pudo actualizar el proveedor.");
+      if (!response.ok) {
+        const detail =
+          Array.isArray(data.detail)
+            ? data.detail.map((issue: { msg?: string }) => issue.msg).join("; ")
+            : typeof data.detail === "string"
+              ? data.detail
+              : "No se pudo actualizar el proveedor.";
+        if (response.status === 401) {
+          router.push("/auth/login");
+          return;
+        }
+        throw new Error(detail);
+      }
       await loadSuppliers();
     } catch (cause) {
-      window.alert(fetchErrorMessage(cause));
+      if (cause instanceof TypeError) {
+        window.alert("No se pudo actualizar: comprueba que la API esté activa en el puerto 8000");
+      } else if (cause instanceof Error) {
+        window.alert(cause.message);
+      }
     }
   }
 
@@ -174,7 +193,7 @@ export default function Home() {
             </div>
           </div>
           <nav className="flex items-center gap-4">
-            <a href="/" className="text-sm font-medium text-teal-700 underline-offset-2 hover:underline">← Analizador de incidencias</a>
+            <Link href="/" className="text-sm font-medium text-teal-700 underline-offset-2 hover:underline">← Analizador de incidencias</Link>
             <span className="hidden rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 sm:inline-flex">Operaciones · Backoffice</span>
           </nav>
         </div>

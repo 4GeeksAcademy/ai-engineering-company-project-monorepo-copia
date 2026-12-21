@@ -14,11 +14,21 @@ HEADER = (
     "patient_id,satisfaction_score\n"
 )
 
+DB_PATH = Path("db.json")
+
 
 class IncidentsApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
+        cls._db_backup = DB_PATH.read_bytes() if DB_PATH.exists() else None
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._db_backup is not None:
+            DB_PATH.write_bytes(cls._db_backup)
+        elif DB_PATH.exists():
+            DB_PATH.unlink()
 
     def setUp(self):
         incidents_router.latest_result = None
