@@ -8,15 +8,18 @@ _Base template for transversal projects in the AI Engineering Career Program —
 _Estas instrucciones tambien estan disponibles en [espanol](./README.es.md)._
 
 ---
+
 ## 🏥 HealthCore Supplier Directory — Execution Instructions
 
 This project implements the supplier directory for the HealthCore clinic network. Below are the details on how to run both the backend and the frontend.
 
 ### ⚙️ Prerequisites
+
 - Python 3.10+ and [uv](https://github.com/astral-sh/uv) installed.
 - Node.js 18+ and npm installed.
 
 ### 1. Backend (FastAPI + TinyDB)
+
 From the repository root, run:
 
 ```bash
@@ -31,6 +34,7 @@ The seed command is idempotent: it does not add duplicates when the database alr
 The API runs at `http://localhost:8000`; interactive documentation is available at `http://localhost:8000/docs`.
 
 ### 2. Frontend (Next.js)
+
 In a separate terminal, from the repository root, run:
 
 ```bash
@@ -39,7 +43,10 @@ npm install
 npm run dev
 ```
 
-The frontend runs at `http://localhost:3000`. Keep the API running on port `8000`. The frontend reads `NEXT_PUBLIC_API_URL`, which defaults to `http://localhost:8000`; CORS is enabled.
+The frontend runs at `http://localhost:3000`. Keep the API running on port `8000`.
+
+> **⚠️ Nota sobre `NEXT_PUBLIC_API_URL`:** el frontend se comunica con la API a través de los rewrites de Next.js (`/api/...` → `http://127.0.0.1:8000/...`), por lo que **no se requiere ninguna variable de entorno**. Solo si fuera necesario sobreescribir el origen, debe apuntar a Next (`http://localhost:3000`), nunca al puerto 8000.
+
 ## Purpose
 
 This repository is the **starter template** for transversal projects. You will work on real company scenarios (Brasaland, TrackFlow, Nexova), building deliverables that map to course milestones (Web, Programming, Backend, Telemetry, RAG, Agents, Workflows, Real-time).
@@ -64,30 +71,30 @@ This repository is the **starter template** for transversal projects. You will w
 Ejecuta estos pasos desde la raíz del repositorio, salvo que se indique lo contrario:
 
 1. Abre una terminal y navega a la carpeta de la API:
-	```bash
-	cd services/api
-	```
+   ```bash
+   cd services/api
+   ```
 2. Instala las dependencias del proyecto:
-	```bash
-	uv sync
-	```
+   ```bash
+   uv sync
+   ```
 3. En la carpeta `services/api`, duplica `.env.example` y renombra la copia a `.env`:
-	```bash
-	cp .env.example .env
-	```
+   ```bash
+   cp .env.example .env
+   ```
 4. Genera una clave secreta y pégala como valor de `SECRET_KEY` en el archivo `.env` (sin espacios ni comillas):
-	```bash
-	openssl rand -hex 32
-	```
-	Las otras variables (`ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`) pueden quedar como están. El archivo `.env` no se sube a GitHub.
+   ```bash
+   openssl rand -hex 32
+   ```
+   Las otras variables (`ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`) pueden quedar como están. El archivo `.env` no se sube a GitHub.
 5. Inicializa la base de datos. Esto creará localmente el archivo `db.json`:
-	```bash
-	uv run python init_db.py
-	```
+   ```bash
+   uv run python init_db.py
+   ```
 6. Inicia el servidor de desarrollo:
-	```bash
-	uv run uvicorn main:app --reload
-	```
+   ```bash
+   uv run uvicorn main:app --reload
+   ```
 7. Abre `/docs` en el navegador para probar la API.
 
 ### 🔐 Autenticación (AUTH-01)
@@ -96,10 +103,10 @@ La API usa autenticación JWT stateless. `User` y `Profile` se guardan solo en T
 
 **Variables de entorno** (`services/api/.env`):
 
-| Variable | Descripción |
-| --- | --- |
-| `SECRET_KEY` | Clave para firmar los tokens (obligatoria) |
-| `ALGORITHM` | Algoritmo de firma (por defecto `HS256`) |
+| Variable                      | Descripción                                  |
+| ----------------------------- | -------------------------------------------- |
+| `SECRET_KEY`                  | Clave para firmar los tokens (obligatoria)   |
+| `ALGORITHM`                   | Algoritmo de firma (por defecto `HS256`)     |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Minutos de vida del token (por defecto `30`) |
 
 **Rutas públicas**
@@ -410,4 +417,4 @@ _This template is maintained by 4Geeks Academy for the AI Engineering track. For
 
 - Revisar tipos: `npm run typecheck`
 - Ejecutar el demo: `npx tsx src/demo.ts`
-\n# PR Check Mon Nov 23 19:37:38 UTC 2026
+  \n# PR Check Mon Nov 23 19:37:38 UTC 2026

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 
 type GroupStats = Record<string, { count: number; percentage: number }>;
 
@@ -204,10 +205,14 @@ export default function IncidentsPage() {
   return (
     <main className="workspace">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="HealthCore, inicio">
+        <Link className="brand" href="/" aria-label="HealthCore, inicio">
           <span className="brand-mark" aria-hidden="true">H</span>
           <span>HealthCore<span className="brand-divider">/</span>Digital</span>
-        </a>
+        </Link>
+        <nav className="topbar-nav">
+          <Link href="/suppliers">Directorio de proveedores</Link>
+          <Link href="/auth/login">Iniciar sesión</Link>
+        </nav>
         <div className="topbar-context">
           <span className="status-dot" aria-hidden="true" />
           OPERACIONES INTERNAS
