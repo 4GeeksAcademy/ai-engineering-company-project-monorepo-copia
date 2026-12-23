@@ -282,3 +282,92 @@ Implementación del flujo de reseteo de contraseña en 3 endpoints + tests + fro
 ### Pendiente (próximos pasos)
 
 - Reestructuración del backend `services/api/` según `docs/ARQUITECTURA_PROPUESTA.md` (a la espera de merge del PR #5).
+
+---
+
+## 22 Dic 2026 — Hito 5: Inventario de insumos médicos (doble base de datos + ORM)
+
+### Resumen
+
+Implementación completa del módulo de inventario (Hito 5) en el backend unificado `services/api/`, con doble motor de base de datos: TinyDB para auth legacy y SQLModel/SQLAlchemy para las entidades de inventario.
+
+### Arquitectura de base de datos dual
+
+- **TinyDB (`db.json`)** — Sin cambios. Sigue gestionando `users`, `profiles`, `suppliers`, `password_resets`.
+- **SQLModel + SQLite (dev) / PostgreSQL (prod)** — Nuevas tablas relacionales para inventario.
+- **`app/core/database.py`** — Dos motores conviviendo: `TinyDB` para auth y `engine` (SQLAlchemy) para inventario. `DATABASE_URL` env var controla el target; vacío → SQLite local (`healthcore_inventory.db`) con aviso ASCII en stderr.
+
+### Entidades SQLModel (`app/models.py`)
+
+| Entidad             | Tabla                 | Campos clave                                                                                   |
+| ------------------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| `MedicalSupply`     | `medical_supplies`    | `id`, `name`, `sku` (único, indexado), `category`, `unit`, `country`                           |
+| `SupplyDelivery`    | `supply_deliveries`   | `id`, `supply_id` (FK), `quantity`, `vendor_name`, `clinic_id`, `created_at`, `user_uuid`      |
+| `SupplyConsumption` | `supply_consumptions` | `id`, `supply_id` (FK), `quantity`, `consumption_type`, `clinic_id`, `created_at`, `user_uuid` |
+
+### Endpoints (`app/routers/inventory.py`)
+
+6 endpoints bajo `/inventory`, todos protegidos con JWT Bearer:
+
+| Método | Ruta                         | Propósito                                             |
+| ------ | ---------------------------- | ----------------------------------------------------- |
+| GET    | `/inventory/products`        | Lista todos los insumos con `current_stock` calculado |
+| POST   | `/inventory/products`        | Crea insumo nuevo (SKU duplicado → 409)               |
+| GET    | `/inventory/products/{id}`   | Detalle con `current_stock`                           |
+| POST   | `/inventory/orders/inbound`  | Recepción (aumenta stock)                             |
+| POST   | `/inventory/orders/outbound` | Consumo/merma (valida stock antes de persistir)       |
+| GET    | `/inventory/orders`          | Historial unificado de movimientos                    |
+
+### Reglas de negocio
+
+- **`current_stock` dinámico**: `SUM(deliveries) - SUM(consumptions)` vía SQL, no es columna persistente.
+- **Stock negativo rechazado**: outbound con cantidad > disponible → HTTP 400 con mensaje `"Insufficient stock for supply '...'. Available: X, requested: Y."` **antes de cualquier escritura** en la BD.
+- **Validación con `Literal` types**: `consumption_type` solo `clinical_use`/`expiry_waste`; categorías, unidades y países validados → HTTP 422 automático.
+- **SKU único**: `MedicalSupply.sku` tiene `unique=True` + chequeo explícito en POST → HTTP 409.
+- **`user_uuid` desde JWT**: se extrae del token mediante `_get_user_uuid()` que llama a `ensure_user_uuid()` (backfill si el usuario legacy no tiene uuid).
+- **UUID en usuarios TinyDB**: `create_user()` asigna `uuid4()` automáticamente. `ensure_user_uuid()` backfillea usuarios existentes.
+
+### Bug corregido — datetime timezone-aware
+
+- **Problema**: `datetime.utcnow()` produce naive datetimes. SQLModel los rechaza con `ValueError: Datetime values must have timezone information`.
+- **Solución**: Cambiado a `lambda: datetime.now(timezone.utc)` en `models.py` y `seed_inventory.py`.
+
+### Seed (`seed_inventory.py`)
+
+- 6 insumos con nombres acentuados (quirúrgica, apósito, rápido, solución).
+- 7 deliveries + 6 consumptions → stocks netos exactos: 60/30/20/60/0/20.
+- Idempotente: si los SKUs ya existen, no duplica.
+- Crea usuario `inventario.demo@healthcore.com` si no existe.
+
+### Tests (`tests/test_inventory.py`)
+
+9 tests con pytest + `TestClient` sobre BD aislada (`test_inventory.db`):
+
+1. Listado devuelve 6 insumos con stocks correctos y nombres acentuados.
+2. Sin token → 401.
+3. Outbound excediendo stock → 400 con mensaje exacto + stock verificado sin cambios.
+4. `consumption_type` inválido → 422.
+5. Consumo válido → 201 + stock disminuye en 5.
+6. Inbound válido → 201 + stock aumenta en 50.
+7. SKU duplicado → 409.
+8. (Bonus) supply_id inexistente en outbound → 404.
+9. (Bonus) supply_id inexistente en inbound → 404.
+
+### Dependencias añadidas
+
+- `pytest` (dev) — framework de tests.
+- `SQLModel` (ya presente) — ORM para inventario.
+
+### Archivos creados o modificados
+
+- **Nuevos**: `app/routers/inventory.py`, `app/schemas.py` (schemas de inventario), `app/models.py` (SQLModel), `seed_inventory.py`, `tests/test_inventory.py`.
+- **Modificados**: `app/main.py` (registra router + create_all en startup), `app/core/database.py` (motor SQLAlchemy + get_db), `app/auth/users.py` (uuid en create_user + ensure_user_uuid).
+- **Documentación**: `services/api/README.md` (sección Hito 5 completa), `.env` (DATABASE_URL=), `services/api/.gitignore` (healthcore_inventory.db, test_inventory.db).
+
+### Estado
+
+- ✅ 34/34 tests en verde (auth: 10, incidents_api: 8, incidents_analysis: 4, inventory: 9, auth_analysis: 3).
+- ✅ `compileall -q`: sin errores de sintaxis.
+- ✅ Seed idempotente verificado (re-ejecución no duplica).
+- ✅ E2E manual: login + CRUD inventario verificado en 8 transacciones (T1–T8).
+- ✅ Pendiente de commit en `feature/hito5-inventario-orm`.
