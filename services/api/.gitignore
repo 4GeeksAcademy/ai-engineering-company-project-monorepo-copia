@@ -7,3 +7,5 @@ __pycache__/
 *.pyc
 *.egg-info/
 .pytest_cache/
+healthcore_inventory.db
+test_inventory.db

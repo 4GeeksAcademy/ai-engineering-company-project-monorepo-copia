@@ -253,7 +253,111 @@ uv run python -m unittest discover -s tests -v
 
 ---
 
-## 2. API de análisis de incidencias (integrada en `app.main:app`)
+## 3. Hito 5 — Inventario de insumos médicos
+
+Módulo de inventario para la gestión de insumos médicos con doble base de datos:
+
+- **TinyDB (`db.json`)** — Autenticación y usuarios (legado, sin cambios).
+- **SQLModel + SQLite/PostgreSQL** — Entidades de inventario con esquema relacional.
+
+### Arquitectura de archivos
+
+```
+app/
+├── core/
+│   └── database.py        # Dos motores: TinyDB (auth) + SQLAlchemy (inventario)
+├── models.py              # SQLModel: MedicalSupply, SupplyDelivery, SupplyConsumption
+├── schemas.py             # Pydantic v2: schemas de request/response con Literal types
+└── routers/
+    └── inventory.py       # 6 endpoints bajo /inventory
+seed_inventory.py          # Datos semilla con stocks netos exactos del briefing
+tests/
+└── test_inventory.py      # 9 tests automatizados
+```
+
+### Entidades
+
+| Entidad             | Tabla                 | Descripción                         |
+| ------------------- | --------------------- | ----------------------------------- |
+| `MedicalSupply`     | `medical_supplies`    | Catálogo de insumos (SKU único)     |
+| `SupplyDelivery`    | `supply_deliveries`   | Recepciones / entradas a inventario |
+| `SupplyConsumption` | `supply_consumptions` | Consumos / mermas / salidas         |
+
+### Endpoints
+
+| Método | Ruta                         | Auth | Descripción                                                    |
+| ------ | ---------------------------- | ---- | -------------------------------------------------------------- |
+| GET    | `/inventory/products`        | Sí   | Lista todos los insumos con `current_stock` calculado          |
+| POST   | `/inventory/products`        | Sí   | Crea un nuevo insumo (SKU duplicado → 409)                     |
+| GET    | `/inventory/products/{id}`   | Sí   | Detalle de un insumo con `current_stock`                       |
+| POST   | `/inventory/orders/inbound`  | Sí   | Registra una recepción (aumenta stock)                         |
+| POST   | `/inventory/orders/outbound` | Sí   | Registra un consumo o merma (valida stock → 400 si excede)     |
+| GET    | `/inventory/orders`          | Sí   | Historial unificado de movimientos (deliveries + consumptions) |
+
+### Reglas de negocio implementadas
+
+- **`current_stock` calculado**: `SUM(deliveries) - SUM(consumptions)`, no es un campo persistente.
+- **Stock negativo rechazado**: outbound con cantidad > stock disponible responde `400` con mensaje descriptivo **antes de persistir**.
+- **Validación estricta con `Literal` types**: `consumption_type` solo acepta `clinical_use` o `expiry_waste`; categorías, unidades y países validados → `422` automático.
+- **SKU único**: crear un producto con SKU existente responde `409`.
+- **`user_uuid` desde JWT**: se extrae del token, no del cuerpo de la petición.
+- **`datetime` con zona horaria**: `created_at` usa `datetime.now(timezone.utc)` (timezone-aware) para compatibilidad con SQLModel.
+
+### Stocks netos del briefing
+
+| SKU          | Insumo                           | Deliveries | Consumptions | Neto |
+| ------------ | -------------------------------- | ---------: | -----------: | ---: |
+| HCR-PPE-001  | Guantes de nitrilo (caja de 100) |        100 |           40 |   60 |
+| HCR-PPE-002  | Mascarilla quirúrgica (pack 50)  |         50 |           20 |   30 |
+| HCR-WND-001  | Apósito adhesivo para heridas    |         30 |           10 |   20 |
+| HCR-DIAG-001 | Test rápido de estreptococo      |         60 |            0 |   60 |
+| HCR-DIAG-002 | Tiras reactivas glucemia (50)    |         50 |           50 |    0 |
+| HCR-MED-001  | Solución salina 0,9% 500ml       |        100 |           80 |   20 |
+
+### Ejecutar el seed
+
+```bash
+cd services/api
+uv run python seed_inventory.py
+```
+
+El script es **idempotente**: si los SKUs ya existen, no duplica datos. Crea el usuario `inventario.demo@healthcore.com` (password: `HealthCore-2026!`) si no existe.
+
+### Tests automatizados
+
+```bash
+cd services/api
+uv run python -m pytest tests/test_inventory.py -v
+```
+
+9 tests que cubren: listado con stock correcto, 401 sin token, 400 por stock excedido (con verificación de que el stock no cambia), 422 por `consumption_type` inválido, 201 en consumo válido (stock disminuye), 201 en recepción válida (stock aumenta), 409 por SKU duplicado, y 404 por `supply_id` inexistente tanto en inbound como outbound.
+
+### Configurar PostgreSQL / Supabase
+
+La variable `DATABASE_URL` en `services/api/.env` determina la base de datos del inventario:
+
+| Valor                                 | Efecto                                               |
+| ------------------------------------- | ---------------------------------------------------- |
+| Vacío o no definido                   | SQLite local (`healthcore_inventory.db`, desarrollo) |
+| `postgresql://user:pass@host:port/db` | PostgreSQL (producción)                              |
+
+Para conectar con Supabase:
+
+1. Ve a **Supabase → Connect → Direct → Transaction pooler**.
+2. Copia la URI (formato `postgresql://postgres.xxxxx:password@aws-0-region.pooler.supabase.com:6543/postgres`).
+3. Pégala en `services/api/.env`:
+
+   ```env
+   DATABASE_URL=postgresql://postgres.xxxxx:password@aws-0-region.pooler.supabase.com:6543/postgres
+   ```
+
+4. Ejecuta el seed para crear las tablas y cargar los datos.
+
+> **Nunca subas `.env` a GitHub** (está en `.gitignore`).
+
+---
+
+## 4. API de análisis de incidencias (integrada en `app.main:app`)
 
 El análisis de incidencias ya no es una API separada. Los endpoints `/api/incidents/analyze` y `/api/incidents/results/export` se sirven desde la aplicación unificada `app.main:app` (módulo `app/incidents/`).
 

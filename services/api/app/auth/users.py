@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from typing import Any, Optional
+from uuid import uuid4
 
 from fastapi import HTTPException, status
 from tinydb import Query
@@ -28,6 +29,7 @@ def create_user(user_data: UserCreate) -> dict[str, Any]:
     data["role"] = UserRole.user.value
     data["hashed_password"] = hash_password(user_data.password)
     data["created_at"] = datetime.now(timezone.utc).isoformat()
+    data["uuid"] = str(uuid4())
     user_id = users_table.insert(data)
     data["id"] = user_id
 
@@ -56,6 +58,18 @@ def get_user_by_id(user_id: int) -> Optional[dict[str, Any]]:
     result = dict(user)
     result["id"] = user_id
     return result
+
+
+def ensure_user_uuid(user_id: int) -> str:
+    user = users_table.get(doc_id=user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+    user_uuid = user.get("uuid")
+    if not user_uuid:
+        user_uuid = str(uuid4())
+        users_table.update({"uuid": user_uuid}, doc_ids=[user_id])
+    return user_uuid
 
 
 def get_user_by_email(email: str) -> Optional[dict[str, Any]]:

@@ -3,12 +3,17 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from sqlmodel import SQLModel
+
 from init_db import initialize_database
 from app.auth.router import router as auth_router
 from app.auth.users_router import router as users_router
 from app.auth.profiles_router import router as profiles_router
 from app.suppliers.router import router as suppliers_router
 from app.incidents.router import router as incidents_router
+from app.routers.inventory import router as inventory_router
+from app.models import MedicalSupply, SupplyDelivery, SupplyConsumption
+from app.core.database import engine
 
 logging.basicConfig(level=logging.INFO)
 
@@ -27,11 +32,13 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(profiles_router)
 app.include_router(incidents_router)
+app.include_router(inventory_router)
 
 
 @app.on_event("startup")
 def initialize_database_on_startup():
     initialize_database()
+    SQLModel.metadata.create_all(engine)
 
 
 @app.get("/")
