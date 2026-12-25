@@ -1,0 +1,537 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://healthcore.example/schemas/telemetry-event-1.0.json",
+  "title": "HealthCore Telemetry Event Envelope",
+  "description": "Envelope común y allowlists por event_type. No admitir PHI ni claves de properties fuera de la definición de cada evento.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "timestamp",
+    "sessionId",
+    "userId",
+    "event_type",
+    "schemaVersion",
+    "requestId",
+    "properties"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador único e idempotente del evento."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fecha y hora ISO 8601 con zona horaria, normalizada a UTC."
+    },
+    "sessionId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador opaco aleatorio de sesión; dato personal suavizado con retención limitada al ciclo de vida de la sesión. No contiene credenciales ni identificador directo."
+    },
+    "userId": {
+      "description": "Identificador seudónimo de staff (dato personal suavizado bajo HIPAA/UK GDPR); null antes de autenticar. Nunca email/nombre en claro. Vinculable solo con acceso autorizado y auditado.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "null" }
+      ]
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "inbound_order_created",
+        "outbound_order_created",
+        "stock_threshold_triggered",
+        "direct_stock_edit_rejected",
+        "supply_expiry_flagged",
+        "login_succeeded",
+        "login_failed",
+        "session_expired",
+        "api_request_completed",
+        "page_load_completed",
+        "frontend_error_detected",
+        "frontend_error_suppressed",
+        "section_viewed",
+        "navigation_flow_abandoned",
+        "inventory_order_reviewed",
+        "inventory_order_validation_failed",
+        "inventory_order_validated",
+        "dependency_lost",
+        "background_job_failed",
+        "telemetry_delivery_failed"
+      ],
+      "description": "Taxonomía entity_action versionada."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Versión del contrato del evento."
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Correlación opaca de petición, sin URL, token o dato de paciente."
+    },
+    "properties": {
+      "type": "object",
+      "description": "Propiedades específicas; el esquema condicional de event_type aplica allowlist y campos requeridos."
+    }
+  },
+  "definitions": {
+    "clinic_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador interno de una de las 12 clínicas."
+    },
+    "country": {
+      "type": "string",
+      "enum": ["US", "UK"],
+      "description": "País de la clínica o región de operación."
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador interno del producto; nunca identifica a un paciente."
+    },
+    "product_category": {
+      "type": "string",
+      "enum": ["medication", "ppe", "consumable", "equipment"],
+      "description": "Categoría del producto."
+    },
+    "quantity": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Cantidad en unidad base del producto; significado exacto según event_type."
+    },
+    "department": {
+      "type": "string",
+      "enum": ["general_consultation", "chronic_care", "preventive_care", "specialist_care", "other_approved"],
+      "description": "Código allowlisted de departamento; nunca identificador de paciente ni texto libre."
+    },
+    "order_type": {
+      "type": "string",
+      "enum": ["inbound", "outbound"],
+      "description": "Dirección de la orden de inventario."
+    },
+    "positive_quantity": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Cantidad positiva en unidad base del producto."
+    },
+    "country_optional": {
+      "type": "string",
+      "enum": ["US", "UK"],
+      "description": "País, si la región puede determinarse sin información adicional."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "event_type": { "const": "inbound_order_created" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "inbound_order_id"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/positive_quantity" },
+              "inbound_order_id": { "type": "string", "minLength": 1, "description": "Referencia interna opaca de la orden de entrada." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "outbound_order_created" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "department", "outbound_order_id"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/positive_quantity" },
+              "department": { "$ref": "#/definitions/department" },
+              "outbound_order_id": { "type": "string", "minLength": 1, "description": "Referencia interna opaca de la orden de salida." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "stock_threshold_triggered" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "threshold_quantity"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/quantity" },
+              "threshold_quantity": { "$ref": "#/definitions/quantity", "description": "Mínimo configurado que se alcanzó o cruzó." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "direct_stock_edit_rejected" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "rejection_reason", "attempt_id"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/quantity", "description": "Saldo final solicitado y rechazado; no representa una mutación." },
+              "rejection_reason": { "type": "string", "enum": ["direct_edit_forbidden"], "description": "Código allowlisted del rechazo." },
+              "attempt_id": { "type": "string", "minLength": 1, "description": "Referencia opaca del intento rechazado." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "supply_expiry_flagged" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "days_to_expiry"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/positive_quantity", "description": "Unidades disponibles en el lote próximo a vencer." },
+              "days_to_expiry": { "type": "integer", "minimum": 0, "maximum": 30, "description": "Días naturales hasta vencimiento dentro de la ventana de alerta." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "login_succeeded" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["auth_method"],
+            "properties": {
+              "auth_method": { "type": "string", "enum": ["password", "sso", "other_approved"], "description": "Método de autenticación, no su secreto." },
+              "clinic_id": { "$ref": "#/definitions/clinic_id", "description": "Clínica seleccionada, si se conoce." },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "login_failed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["failure_reason"],
+            "properties": {
+              "failure_reason": { "type": "string", "enum": ["invalid_credentials", "account_locked", "provider_unavailable", "other_approved"], "description": "Causa categorizada sin mensaje libre." },
+              "login_identifier_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$", "description": "HMAC-SHA-256 hexadecimal del identificador normalizado; opcional y sujeto a aprobación de Cumplimiento." },
+              "clinic_id": { "$ref": "#/definitions/clinic_id", "description": "Clínica si se conoce sin conservar datos de formulario." },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "session_expired" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["session_age_seconds", "expiration_reason"],
+            "properties": {
+              "session_age_seconds": { "type": "integer", "minimum": 0, "description": "Edad de la sesión al expirar, en segundos." },
+              "expiration_reason": { "type": "string", "enum": ["idle_timeout", "absolute_timeout", "revoked", "other_approved"], "description": "Causa categorizada de expiración." },
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "api_request_completed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["operation_name", "duration_ms", "status_code"],
+            "properties": {
+              "operation_name": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{1,79}$", "description": "Nombre lógico registrado de operación existente; no una URL ni endpoint nuevo." },
+              "duration_ms": { "type": "number", "minimum": 0, "description": "Duración observada en milisegundos." },
+              "status_code": { "type": "integer", "minimum": 100, "maximum": 599, "description": "Código de resultado HTTP." },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "page_load_completed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["page_key", "duration_ms"],
+            "properties": {
+              "page_key": { "type": "string", "enum": ["dashboard", "inventory", "suppliers", "auth", "other_approved"], "description": "Clave funcional de vista, sin URL ni datos dinámicos." },
+              "duration_ms": { "type": "number", "minimum": 0, "description": "Tiempo hasta que la vista lógica está lista, en milisegundos." },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "frontend_error_detected" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["error_fingerprint", "source", "count"],
+            "properties": {
+              "error_fingerprint": { "type": "string", "pattern": "^[a-fA-F0-9]{16,64}$", "description": "Hash de firma saneada; no incluye mensaje, stack ni valores de usuario." },
+              "source": { "type": "string", "enum": ["backoffice_ui", "client_runtime", "other_approved"], "description": "Origen lógico del error." },
+              "count": { "type": "integer", "minimum": 1, "description": "Ocurrencias agrupadas en la ventana." },
+              "page_key": { "type": "string", "enum": ["dashboard", "inventory", "suppliers", "auth", "other_approved"], "description": "Vista lógica opcional." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "frontend_error_suppressed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["error_fingerprint", "suppressed_count", "window_seconds"],
+            "properties": {
+              "error_fingerprint": { "type": "string", "pattern": "^[a-fA-F0-9]{16,64}$", "description": "Hash de firma saneada del grupo." },
+              "suppressed_count": { "type": "integer", "minimum": 1, "description": "Repeticiones omitidas por el limitador." },
+              "window_seconds": { "type": "integer", "minimum": 1, "description": "Duración de la ventana de agregación." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "section_viewed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["section"],
+            "properties": {
+              "section": { "type": "string", "enum": ["dashboard", "inventory", "suppliers", "incidents", "auth", "other_approved"], "description": "Sección funcional allowlisted, no URL." },
+              "previous_section": { "type": "string", "enum": ["dashboard", "inventory", "suppliers", "incidents", "auth", "other_approved"], "description": "Sección funcional previa, si existe." },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "navigation_flow_abandoned" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["flow_name", "last_step", "elapsed_seconds"],
+            "properties": {
+              "flow_name": { "type": "string", "enum": ["inventory_order", "supplier_management", "other_approved"], "description": "Flujo funcional allowlisted." },
+              "last_step": { "type": "string", "enum": ["opened", "reviewed", "validated", "other_approved"], "description": "Último paso categorizado; sin valores de formulario." },
+              "elapsed_seconds": { "type": "integer", "minimum": 0, "description": "Duración hasta superar el umbral de inactividad." },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "inventory_order_reviewed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "department", "outbound_order_id"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/positive_quantity" },
+              "department": { "$ref": "#/definitions/department" },
+              "outbound_order_id": { "type": "string", "minLength": 1, "description": "Referencia opaca de la orden de salida en revisión." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "inventory_order_validation_failed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "order_type", "validation_rule"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/positive_quantity" },
+              "order_type": { "$ref": "#/definitions/order_type" },
+              "validation_rule": { "type": "string", "enum": ["insufficient_stock", "invalid_quantity", "inactive_product", "order_rule_failed", "other_approved"], "description": "Regla fallida de catálogo, sin mensaje libre." },
+              "department": { "$ref": "#/definitions/department", "description": "Obligatorio cuando order_type es outbound; omitido para inbound." }
+            },
+            "allOf": [
+              { "if": { "properties": { "order_type": { "const": "outbound" } }, "required": ["order_type"] }, "then": { "required": ["department"] } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "inventory_order_validated" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clinic_id", "country", "product_id", "product_category", "quantity", "order_type"],
+            "properties": {
+              "clinic_id": { "$ref": "#/definitions/clinic_id" },
+              "country": { "$ref": "#/definitions/country" },
+              "product_id": { "$ref": "#/definitions/product_id" },
+              "product_category": { "$ref": "#/definitions/product_category" },
+              "quantity": { "$ref": "#/definitions/positive_quantity" },
+              "order_type": { "$ref": "#/definitions/order_type" },
+              "department": { "$ref": "#/definitions/department", "description": "Obligatorio cuando order_type es outbound; omitido para inbound." }
+            },
+            "allOf": [
+              { "if": { "properties": { "order_type": { "const": "outbound" } }, "required": ["order_type"] }, "then": { "required": ["department"] } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "dependency_lost" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dependency_name", "duration_seconds", "impact_level"],
+            "properties": {
+              "dependency_name": { "type": "string", "enum": ["database", "authentication", "external_integration", "other_approved"], "description": "Alias lógico de dependencia; sin host ni credenciales." },
+              "duration_seconds": { "type": "integer", "minimum": 0, "description": "Duración de indisponibilidad observada." },
+              "country": { "$ref": "#/definitions/country_optional" },
+              "impact_level": { "type": "string", "enum": ["degraded", "unavailable", "critical"], "description": "Impacto categorizado." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "background_job_failed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["job_name", "error_code", "retry_count"],
+            "properties": {
+              "job_name": { "type": "string", "enum": ["inventory_expiry_scan", "inventory_threshold_scan", "data_sync", "other_approved"], "description": "Trabajo lógico allowlisted." },
+              "error_code": { "type": "string", "enum": ["timeout", "dependency_unavailable", "validation_failed", "other_approved"], "description": "Código categorizado, sin mensaje libre." },
+              "retry_count": { "type": "integer", "minimum": 0, "description": "Reintentos realizados antes de registrar el fallo." },
+              "country": { "$ref": "#/definitions/country_optional" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "telemetry_delivery_failed" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["destination_class", "error_code", "batch_size", "retry_count"],
+            "properties": {
+              "destination_class": { "type": "string", "enum": ["primary_telemetry", "control_channel", "other_approved"], "description": "Clase lógica del destino, sin URL ni secretos." },
+              "error_code": { "type": "string", "enum": ["timeout", "unavailable", "rejected", "other_approved"], "description": "Resultado categorizado de entrega." },
+              "batch_size": { "type": "integer", "minimum": 1, "description": "Cantidad de eventos no entregados en el lote." },
+              "retry_count": { "type": "integer", "minimum": 0, "description": "Reintentos de entrega realizados." }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "x-event-catalog": [
+    { "event_type": "inbound_order_created", "category": "Inventario", "classification": "obligatorio (BRIEFING)", "description": "Recepción de insumos de proveedor ya creada.", "delivery": "stream: el saldo visible debe reflejar la recepción al instante para evitar sobre-reponer y pedidos duplicados.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Solo IDs internos de clínica, producto y orden." } },
+    { "event_type": "outbound_order_created", "category": "Inventario", "classification": "obligatorio (BRIEFING)", "description": "Consumo clínico ya creado por departamento.", "delivery": "stream: cada consumo resta del saldo disponible; un retraso puede llevar a asignar insumos que ya no existen y cancelar atención.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Departamento allowlisted; sin paciente, visita o diagnóstico." } },
+    { "event_type": "stock_threshold_triggered", "category": "Inventario", "classification": "obligatorio (BRIEFING)", "description": "Cruce del mínimo configurado de stock.", "delivery": "stream: decisión urgente de reposición.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "IDs internos y cantidades agregables por clínica/país." } },
+    { "event_type": "direct_stock_edit_rejected", "category": "Inventario", "classification": "obligatorio (BRIEFING)", "description": "Intento de modificación directa rechazado, sin mutación.", "delivery": "stream: control de negocio y auditoría inmediata.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Actor solo como userId seudónimo del envelope." } },
+    { "event_type": "supply_expiry_flagged", "category": "Inventario", "classification": "obligatorio (BRIEFING)", "description": "Lote próximo a vencer dentro de 30 días.", "delivery": "batch diario: la decisión de rotación es planificable.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "No incluir paciente ni texto libre." } },
+    { "event_type": "login_succeeded", "category": "Autenticación", "classification": "oportunidad identificada", "description": "Autenticación de staff completada.", "delivery": "batch de 5 minutos: tendencia agregada de acceso.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "userId seudónimo; properties sin identificadores directos." } },
+    { "event_type": "login_failed", "category": "Autenticación", "classification": "oportunidad identificada", "description": "Intento de autenticación fallido.", "delivery": "stream agregado por umbral: abuso o interrupción requiere respuesta rápida.", "pii": { "containsPII": true, "containsPHI": false, "strategy": "Omitir login_identifier_hash por defecto; si se aprueba, HMAC-SHA-256 con clave protegida, acceso restringido y retención limitada; nunca email en claro." } },
+    { "event_type": "session_expired", "category": "Autenticación", "classification": "oportunidad identificada", "description": "Sesión de staff expirada.", "delivery": "batch de 15 minutos: decidir sobre tasas agregadas.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "ID de sesión opaco y userId seudónimo." } },
+    { "event_type": "api_request_completed", "category": "Rendimiento", "classification": "oportunidad identificada", "description": "Duración y resultado de operación existente.", "delivery": "batch en 5 minutos: percentiles/errores y umbrales agregados.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Nombre lógico; sin URL, parámetros, cuerpo ni cabeceras." } },
+    { "event_type": "page_load_completed", "category": "Rendimiento", "classification": "oportunidad identificada", "description": "Carga de vista lógica finalizada.", "delivery": "batch diario: optimización basada en tendencia.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "page_key allowlisted; sin URL ni contenido renderizado." } },
+    { "event_type": "frontend_error_detected", "category": "Errores de frontend", "classification": "oportunidad identificada", "description": "Error no capturado agrupado y saneado.", "delivery": "batch de 5 minutos por grupo; severidad crítica puede alertar.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Hash de firma saneada; excluir mensaje, stack y valores locales." } },
+    { "event_type": "frontend_error_suppressed", "category": "Errores de frontend", "classification": "oportunidad identificada", "description": "Conteo de repeticiones suprimidas por limitador.", "delivery": "batch de 5 minutos por firma.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Solo fingerprint saneado y conteos." } },
+    { "event_type": "section_viewed", "category": "Navegación", "classification": "oportunidad identificada", "description": "Entrada estable a sección funcional.", "delivery": "batch diario: patrones agregados de uso.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Secciones allowlisted; sin URL; userId seudónimo." } },
+    { "event_type": "navigation_flow_abandoned", "category": "Navegación", "classification": "oportunidad identificada", "description": "Flujo sin completar tras umbral de inactividad.", "delivery": "batch horario: investigar abandono agregado.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Pasos categorizados, sin entradas de formulario." } },
+    { "event_type": "inventory_order_reviewed", "category": "Flujo de inventario", "classification": "oportunidad identificada", "description": "Orden de salida revisada antes de validar.", "delivery": "batch de 5 minutos: detectar fricción sin alerta por borrador.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Campos de inventario agregables; solo departamento, nunca paciente." } },
+    { "event_type": "inventory_order_validation_failed", "category": "Flujo de inventario", "classification": "oportunidad identificada", "description": "Regla de orden fallida antes de crearla.", "delivery": "stream agregado por regla: permite corregir la orden en curso.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Código allowlisted, sin mensaje libre ni PHI." } },
+    { "event_type": "inventory_order_validated", "category": "Flujo de inventario", "classification": "oportunidad identificada", "description": "Validación exitosa anterior a la creación de una orden.", "delivery": "batch de 5 minutos: análisis de embudo.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "No representa movimiento de stock; sin identificadores de paciente." } },
+    { "event_type": "dependency_lost", "category": "Fiabilidad de plataforma", "classification": "oportunidad identificada", "description": "Dependencia necesaria no disponible sobre umbral de salud.", "delivery": "stream al superar umbral: interrupción operativa urgente.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Alias lógico y severidad; sin host, payload o secreto." } },
+    { "event_type": "background_job_failed", "category": "Fiabilidad de plataforma", "classification": "oportunidad identificada", "description": "Trabajo automático agotó reintentos o terminó fallido.", "delivery": "stream para fallos críticos/finales; batch de 15 minutos para recuperados.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Nombre y error categorizados; sin parámetros ni trazas." } },
+    { "event_type": "telemetry_delivery_failed", "category": "Fiabilidad de plataforma", "classification": "oportunidad identificada", "description": "Lote de telemetría no entregado.", "delivery": "stream por canal de control independiente: prevenir pérdida sostenida.", "pii": { "containsPII": false, "containsPHI": false, "strategy": "Metadatos de entrega solamente; nunca incluir lote ni payload." } }
+  ]
+}
