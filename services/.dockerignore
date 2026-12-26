@@ -1,0 +1,28 @@
+# =============================================================================
+# .dockerignore — services (API layer)
+# =============================================================================
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Secrets / data
+.env
+db.json
+incidents.db
+audit.log
+
+# Git
+.git/
+.gitignore
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo

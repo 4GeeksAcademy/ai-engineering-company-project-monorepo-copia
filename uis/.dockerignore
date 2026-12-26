@@ -1,0 +1,26 @@
+# =============================================================================
+# .dockerignore — uis (Interfaces layer)
+# =============================================================================
+
+# Node
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.example
+
+# Git
+.git/
+.gitignore
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
