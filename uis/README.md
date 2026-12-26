@@ -13,3 +13,15 @@ Organize `uis/` by **different concerns** — each subfolder covers a distinct a
 - **Recommendation**: document in this file (or in sub-READMEs) the applications you add, their objective, the technology used, and how to run them.
 
 > _Estas instrucciones también están disponibles en [español](./README.es.md)._
+
+## Mapa de puertos (contenedor Docker)
+
+| Puerto | Aplicación                    | Tipo                                                                 |
+| ------ | ----------------------------- | -------------------------------------------------------------------- |
+| 3000   | `uis/landing`                 | Sitio público HTML estático (servido con `serve`)                    |
+| 3001   | `uis/backoffice`              | Panel de administración Next.js (`next dev`, recarga en caliente)    |
+| 3002   | `uis/talent-pipeline-tracker` | Herramienta de seguimiento Next.js (`next dev`, recarga en caliente) |
+
+Todas las aplicaciones se inician desde un mismo contenedor mediante `uis/start.sh`.
+Las apps Next.js se comunican con la API a través del nombre de servicio `api:8000`
+(no por `localhost`).
