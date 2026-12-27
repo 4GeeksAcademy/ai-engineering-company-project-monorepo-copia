@@ -1,0 +1,428 @@
+# Auditoría de Rendimiento Frontend — HealthCore
+
+> **Rama:** `feature/frontend-performance-audit`  
+> **Fecha:** 2026-12-26  
+> **Auditor:** Copilot (ingeniería senior frontend)
+
+---
+
+## Tabla de contenidos
+
+1. [Estructura auditada](#1-estructura-auditada)
+2. [Análisis de código — Landing (HTML estático)](#2-análisis-de-código--landing-html-estático)
+3. [Análisis de código — Backoffice (Next.js)](#3-análisis-de-código--backoffice-nextjs)
+4. [Lógica duplicada y refactorizaciones propuestas](#4-lógica-duplicada-y-refactorizaciones-propuestas)
+5. [Problemas de rendimiento priorizados](#5-problemas-de-rendimiento-priorizados)
+6. [Plan incremental de commits](#6-plan-incremental-de-commits)
+7. [Comandos de build + start para Lighthouse](#7-comandos-de-build--start-para-lighthouse)
+8. [Puntuaciones Lighthouse (para rellenar)](#8-puntuaciones-lighthouse-para-rellenar)
+
+---
+
+## 1. Estructura auditada
+
+### 1.1. Landing — sitio corporativo (HTML estático)
+
+| Archivo                           | Propósito                                       |
+| --------------------------------- | ----------------------------------------------- |
+| `uis/landing/index.html`          | Home EN                                         |
+| `uis/landing/index.es.html`       | Home ES                                         |
+| `uis/landing/application.html`    | Formulario de consulta EN                       |
+| `uis/landing/application.es.html` | Formulario de consulta ES                       |
+| `uis/landing/validation.js`       | Validación compartida de formularios (bilingüe) |
+
+**Stack:** HTML5 + Tailwind CSS vía CDN + Vanilla JS. Sin framework, sin build step.
+
+### 1.2. Backoffice — panel de administración (Next.js)
+
+| Archivo                                            | Propósito                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------- |
+| `uis/backoffice/app/layout.tsx`                    | Layout raíz                                                     |
+| `uis/backoffice/app/page.tsx`                      | Página de análisis de incidencias (~300 líneas, `"use client"`) |
+| `uis/backoffice/app/suppliers/page.tsx`            | Directorio de proveedores (~300 líneas, `"use client"`)         |
+| `uis/backoffice/app/auth/login/page.tsx`           | Inicio de sesión                                                |
+| `uis/backoffice/app/auth/forgot-password/page.tsx` | Recuperar contraseña                                            |
+| `uis/backoffice/app/auth/change-password/page.tsx` | Cambiar contraseña                                              |
+| `uis/backoffice/app/auth/reset-password/page.tsx`  | Restablecer contraseña                                          |
+| `uis/backoffice/app/globals.css`                   | Todos los estilos globales (~200+ líneas)                       |
+| `uis/backoffice/next.config.ts`                    | Configuración Next.js (rewrites, Turbopack)                     |
+| `uis/backoffice/package.json`                      | Next.js 16.4.6, React 19.3.0, Tailwind 4.3.3                    |
+
+**Stack:** Next.js 16 (Turbopack) + React 19 + Tailwind CSS v4 + TypeScript.
+
+---
+
+## 2. Análisis de código — Landing (HTML estático)
+
+### 2.1. Problemas de rendimiento
+
+| #   | Problema                                 | Archivo                                                                    | Causa raíz                                                                                                                                                                            | KPI                            |
+| --- | ---------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| P1  | **Tailwind CDN bloquea el render**       | Todos los HTML                                                             | `<script src="https://cdn.tailwindcss.com"></script>` en `<head>` es un script síncrono que bloquea el parseo y renderizado. Descarga ~3MB de CSS interpretado en runtime.            | **TTFB / LCP**                 |
+| P2  | **HTML duplicado EN/ES**                 | `index.html` ↔ `index.es.html`, `application.html` ↔ `application.es.html` | El header y footer completos (navegación, selector de idioma, social links) se repiten textualmente en los 4 archivos. El selector de idioma es otro header duplicado en cada página. | **CLS** (mayor peso de página) |
+| P3  | **Structured data inline pesado**        | Todos los HTML                                                             | JSON-LD de 6 clínicas en el `<head>` sin lazy-load. Son ~3 KB de datos que bloquean el parseo del HTML.                                                                               | **TTFB**                       |
+| P4  | **Sin preconnect a CDN de Tailwind**     | Todos los HTML                                                             | No hay `<link rel="preconnect" href="https://cdn.tailwindcss.com">` ni `<link rel="preload">` para acelerar la conexión.                                                              | **TTFB / LCP**                 |
+| P5  | **validation.js con `defer` (correcto)** | `application.html`                                                         | El script se carga con `defer`, lo que es correcto. No bloquea el render.                                                                                                             | ✅ Bueno                       |
+| P6  | **Sin imágenes → sin CLS por imágenes**  | Todos los HTML                                                             | No hay `<img>` tags en ninguna página, por lo que no hay riesgo de layout shift por imágenes sin dimensiones.                                                                         | ✅ Bueno                       |
+
+### 2.2. Problemas de accesibilidad / buenas prácticas (no-bloqueantes)
+
+| #      | Observación                                                                   |
+| ------ | ----------------------------------------------------------------------------- |
+| A11y-1 | Los `<button type="submit">` y `<button type="reset">` están bien declarados. |
+| A11y-2 | Los formularios usan `aria-describedby` y `aria-live` correctamente.          |
+| A11y-3 | El selector de idioma usa `<a>` links con `aria-current="page"`, correcto.    |
+
+### 2.3. SEO del landing — causa raíz y correcciones
+
+La puntuación SEO de referencia reportada para el landing es **60** en desktop y mobile. La auditoría de la implementación detectó:
+
+| Hallazgo | Causa raíz | Corrección |
+| --- | --- | --- |
+| `GET /robots.txt` responde 404 en producción (verificación reportada). | No había un archivo `robots.txt` en el directorio estático del landing. | Añadido `uis/landing/robots.txt` con `User-agent: *` y `Allow: /`. No se publica una directiva `Sitemap` porque no existe un sitemap en el proyecto. |
+| No hay favicon disponible ni referenciado. | El landing no incluía un asset de favicon. | Añadido `favicon.svg` y su referencia en las cuatro páginas estáticas. |
+| Enlaces sociales no crawlables. | Los tres enlaces del footer tenían `href="#"` en cada página. | Reemplazados por los destinos asociados a la organización en el JSON-LD. |
+| Formularios sin meta description. | `application.html` y `application.es.html` solo tenían título y viewport. | Añadida una descripción localizada a cada formulario. |
+
+Los home EN/ES ya tienen `<title>`, meta description y viewport. No se encontraron etiquetas `<img>` en ninguna página, por lo que no hay atributos `alt` que corregir. El código por sí solo no permite atribuir toda la puntuación 60 a un único hallazgo; debe repetirse Lighthouse en el despliegue después de publicar estos archivos.
+
+---
+
+## 3. Análisis de código — Backoffice (Next.js)
+
+### 3.1. Problemas de rendimiento
+
+| #   | Problema                                       | Archivo                                                | Causa raíz                                                                                                                                                                                                                                                                                         | KPI                   |
+| --- | ---------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| P7  | **Todas las páginas son `"use client"`**       | `page.tsx`, `suppliers/page.tsx`, todas las auth pages | El 100% de las páginas usan `"use client"`, lo que impide el Server-Side Rendering (SSR) y la generación estática. Todo el JS del bundle debe descargarse y ejecutarse antes de la hidratación.                                                                                                    | **LCP / INP**         |
+| P8  | **Sin `next/font` ni preconnect a fuentes**    | `layout.tsx`, `globals.css`                            | Las fuentes declaradas en CSS (`"Avenir Next", Avenir, "Segoe UI", sans-serif` y `"Iowan Old Style", "Palatino Linotype", Georgia, serif`) usan fallbacks del sistema, sin `font-display: swap` explícito. Adicionalmente, no hay preconnect a Google Fonts ni CDN de tipografía.                  | **CLS / LCP**         |
+| P9  | **CSS monolítico en `globals.css`**            | `globals.css`                                          | ~200 líneas de CSS con todas las reglas de la aplicación (layout, metric cards, upload panel, tabla, formularios, colores, spacing) en un solo archivo sin modularizar. Aunque Tailwind vía `@import "tailwindcss"` purga en build, el CSS custom es grande y no se carga bajo demanda por página. | **LCP**               |
+| P10 | **`localStorage` directo en componentes**      | `suppliers/page.tsx`                                   | `getAuthHeaders()` accede a `localStorage` directamente: si el servidor hidrata con un estado distinto al cliente (el token existe pero el servidor no lo sabe), hay mismatch. Además, fuerza client-side rendering.                                                                               | **INP / hidratación** |
+| P11 | **Sin metadatos SEO por página**               | `page.tsx`, `suppliers/page.tsx`                       | Solo el layout exporta `metadata`. Las páginas no tienen metadatos específicos, lo que afecta negativamente a Lighthouse SEO y Social sharing.                                                                                                                                                     | **Performance (SEO)** |
+| P12 | **Sin lazy-loading de componentes pesados**    | `page.tsx`                                             | La página de incidencias importa y renderiza todo (métricas, tablas, export link, formulario de upload) en un solo componente. No hay `React.lazy()` ni `dynamic()` para diferir secciones que no están visibles inicialmente.                                                                     | **LCP / TTFB**        |
+| P13 | **Sin `next/image` ni optimización de assets** | Toda la app                                            | El logo/brand se renderiza como caracteres de texto estilizados, no como imagen. Esto evita problemas de imágenes pero la marca es solo texto. No hay assets gráficos optimizados.                                                                                                                 | ✅ Bueno / Neutral    |
+
+---
+
+## 4. Lógica duplicada y refactorizaciones propuestas
+
+### 4.1. [DRY-1] AuthCard / AuthLayout — UI duplicada en 4 páginas de auth
+
+**Dónde aparece:**
+
+- `uis/backoffice/app/auth/login/page.tsx` (líneas 65-68)
+- `uis/backoffice/app/auth/forgot-password/page.tsx` (líneas 38-41 y 72-75)
+- `uis/backoffice/app/auth/change-password/page.tsx` (líneas ~88-91)
+- `uis/backoffice/app/auth/reset-password/page.tsx` (líneas ~60-63)
+
+**Código duplicado:**
+
+```tsx
+<div className="auth-brand">
+  <span className="brand-mark">H</span>
+  <span className="brand-label">HealthCore</span>
+</div>
+<h1 className="auth-title">...</h1>
+<p className="auth-subtitle">...</p>
+```
+
+**Propuesta de abstracción:**
+Crear `components/auth/AuthCard.tsx`:
+
+```tsx
+// components/auth/AuthCard.tsx
+type AuthCardProps = {
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+};
+
+export function AuthCard({ title, subtitle, children, footer }: AuthCardProps) {
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <span className="brand-mark">H</span>
+          <span className="brand-label">HealthCore</span>
+        </div>
+        <h1 className="auth-title">{title}</h1>
+        <p className="auth-subtitle">{subtitle}</p>
+        {children}
+        {footer && <p className="auth-footer-link">{footer}</p>}
+      </div>
+    </div>
+  );
+}
+```
+
+**Beneficio:** Elimina ~15 líneas duplicadas × 4 páginas = ~60 líneas. Centraliza cambios de UI de auth.
+
+### 4.2. [DRY-2] Custom Hook `useApiFetch` — Patrón API + error handling duplicado
+
+**Dónde aparece:**
+
+- `uis/backoffice/app/auth/login/page.tsx`
+- `uis/backoffice/app/auth/forgot-password/page.tsx`
+- `uis/backoffice/app/auth/change-password/page.tsx`
+- `uis/backoffice/app/auth/reset-password/page.tsx`
+- `uis/backoffice/app/suppliers/page.tsx`
+
+**Código duplicado en cada página:**
+
+```ts
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+// ... en el catch:
+catch (cause) {
+  setError(cause instanceof Error ? cause.message : "No se pudo conectar con el servidor.");
+}
+```
+
+**Propuesta de abstracción:**
+Crear `hooks/useApiFetch.ts`:
+
+```ts
+// hooks/useApiFetch.ts
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+export function getApiUrl(path: string) {
+  return `${API_URL}${path}`;
+}
+
+export function getAuthHeaders(
+  extra: Record<string, string> = {},
+): Record<string, string> {
+  const token = localStorage.getItem("access_token");
+  if (!token) return extra;
+  return { ...extra, Authorization: `Bearer ${token}` };
+}
+
+export function extractErrorMessage(cause: unknown, fallback: string): string {
+  return cause instanceof Error ? cause.message : fallback;
+}
+```
+
+**Beneficio:** Elimina la repetición de `API_URL` en 5 archivos y unifica el manejo de errores.
+
+### 4.3. [DRY-3] Custom Hook `usePasswordValidation` — Lógica de validación de contraseña duplicada
+
+**Dónde aparece:**
+
+- `uis/backoffice/app/auth/change-password/page.tsx` (líneas ~38-46)
+- `uis/backoffice/app/auth/reset-password/page.tsx` (líneas ~35-43)
+
+**Código duplicado:**
+
+```ts
+if (newPassword !== confirmPassword) {
+  setError("Las contraseñas no coinciden");
+  return;
+}
+if (newPassword.length < 8) {
+  setError("La contraseña debe tener al menos 8 caracteres");
+  return;
+}
+```
+
+**Propuesta de abstracción:**
+
+```ts
+// hooks/usePasswordValidation.ts
+export function usePasswordValidation() {
+  const validatePasswords = (
+    newPassword: string,
+    confirmPassword: string,
+    setError: (msg: string) => void,
+  ): boolean => {
+    if (newPassword !== confirmPassword) {
+      setError("Las contraseñas no coinciden");
+      return false;
+    }
+    if (newPassword.length < 8) {
+      setError("La contraseña debe tener al menos 8 caracteres");
+      return false;
+    }
+    return true;
+  };
+
+  return { validatePasswords };
+}
+```
+
+### 4.4. [DRY-4] Header + Footer duplicado EN/ES en Landing
+
+**Dónde aparece:**
+
+- `uis/landing/index.html` (header completo + footer completo)
+- `uis/landing/index.es.html` (idem)
+- `uis/landing/application.html` (idem)
+- `uis/landing/application.es.html` (idem)
+
+**Propuesta de abstracción:**
+Extraer a partials HTML con un script inline de inclusión, o mejor: usar un build step mínimo con un templating engine (ej. `npx html-include` o EJS). Como la consigna NO permite reestructurar la arquitectura, una solución ligera podría ser un Web Component para el header:
+
+```html
+<!-- components/header.html se inyecta vía JS -->
+<script>
+  fetch("/components/header.html")
+    .then((r) => r.text())
+    .then((html) => (document.querySelector("header").outerHTML = html));
+</script>
+```
+
+O simplemente un script compartido que genere el header desde JS manteniendo la estructura HTML actual.
+
+---
+
+## 5. Problemas de rendimiento priorizados
+
+Priorización por impacto en KPI: **TTFB → LCP → CLS → INP → Performance Score**
+
+| Prioridad | ID  | Problema                                             | KPI Impactado         | Esfuerzo | Impacto            |
+| --------- | --- | ---------------------------------------------------- | --------------------- | -------- | ------------------ |
+| 1         | P1  | Tailwind CDN bloquea el render (Landing)             | **TTFB / LCP**        | 🔴 Medio | 🟢 Alto            |
+| 2         | P7  | `"use client"` en todas las páginas (Backoffice)     | **LCP / INP**         | 🔴 Medio | 🟢 Alto            |
+| 3         | P4  | Falta preconnect a CDN de Tailwind (Landing)         | **TTFB / LCP**        | 🟢 Bajo  | 🟡 Medio           |
+| 4         | P8  | Sin `next/font` ni `font-display: swap` (Backoffice) | **CLS / LCP**         | 🟢 Bajo  | 🟡 Medio           |
+| 5         | P12 | Sin lazy-loading de componentes (Backoffice)         | **LCP**               | 🟡 Medio | 🟡 Medio           |
+| 6         | P9  | CSS monolítico sin modularizar (Backoffice)          | **LCP**               | 🔴 Alto  | 🟡 Medio           |
+| 7         | P2  | HTML duplicado EN/ES (Landing)                       | **TTFB / CLS**        | 🔴 Medio | 🟢 Alto (refactor) |
+| 8         | P10 | `localStorage` directo en componentes (Backoffice)   | **INP / hidratación** | 🟢 Bajo  | 🟡 Medio           |
+
+---
+
+## 6. Plan incremental de commits
+
+Un problema por commit, ordenados por prioridad.
+
+| Commit | Problema | Acción                                                                                                                                                                                                 | Archivos afectados                                                                                                                          |
+| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1**  | P4       | Añadir `<link rel="preconnect">` a `cdn.tailwindcss.com` en los 4 HTML del landing                                                                                                                     | `index.html`, `index.es.html`, `application.html`, `application.es.html`                                                                    |
+| **2**  | P1       | Migrar Tailwind CDN de síncrono a carga diferida: cambiar `src` por `data-src` y cargar con JS post-render, o mover `<script>` al final del `<body>`. Evaluar si se puede reducir a una build purgada. | `index.html`, `index.es.html`, `application.html`, `application.es.html`, `validation.js`                                                   |
+| **3**  | P8       | Configurar `next/font` con `font-display: swap` y preconnect para las tipografías del backoffice                                                                                                       | `layout.tsx`, `next.config.ts`                                                                                                              |
+| **4**  | P7       | Convertir páginas elegibles (incidents, suppliers) a Server Components. Mover la lógica cliente a componentes hijos con `"use client"` aislados.                                                       | `page.tsx`, `suppliers/page.tsx`                                                                                                            |
+| **5**  | P10      | Extraer `getAuthHeaders()` y `extractErrorMessage()` a `hooks/useApiFetch.ts`. Refactorizar `suppliers/page.tsx` y auth pages.                                                                         | `hooks/useApiFetch.ts` (nuevo), `suppliers/page.tsx`, auth pages                                                                            |
+| **6**  | DRY-1    | Crear `components/auth/AuthCard.tsx` y refactorizar las 4 páginas de auth.                                                                                                                             | `components/auth/AuthCard.tsx` (nuevo), `login/page.tsx`, `forgot-password/page.tsx`, `change-password/page.tsx`, `reset-password/page.tsx` |
+| **7**  | DRY-3    | Crear `hooks/usePasswordValidation.ts` y aplicar en change-password + reset-password.                                                                                                                  | `hooks/usePasswordValidation.ts` (nuevo), `change-password/page.tsx`, `reset-password/page.tsx`                                             |
+| **8**  | P12      | Implementar `next/dynamic` para diferir secciones de la página de incidencias (tabla de breakdown, métricas de satisfacción).                                                                          | `page.tsx`                                                                                                                                  |
+| **9**  | P9       | Modularizar `globals.css` en CSS modules por componente/sección (auth, suppliers, incidents).                                                                                                          | `globals.css`, nuevos `.module.css`                                                                                                         |
+| **10** | P2       | Extraer header y footer del landing a un partial reutilizable o Web Component compartido.                                                                                                              | `index.html`, `index.es.html`, `application.html`, `application.es.html`                                                                    |
+
+---
+
+## 7. Comandos de build + start para Lighthouse
+
+### 7.1. Landing (HTML estático)
+
+```bash
+# No necesita build. Servir con cualquier static server.
+cd /workspaces/ai-engineering-company-project-monorepo-copia/uis/landing
+npx serve . -l 3000
+```
+
+> **Ruta a auditar:** `http://localhost:3000/index.html` (home) y `http://localhost:3000/application.html` (formulario)
+
+### 7.2. Backoffice (Next.js)
+
+```bash
+cd /workspaces/ai-engineering-company-project-monorepo-copia/uis/backoffice
+
+# Build de producción
+npm run build
+
+# Start de producción
+npm run start -- -p 3001
+```
+
+> **Rutas a auditar:**
+>
+> - `http://localhost:3001/` — Incidents analysis (dashboard)
+> - `http://localhost:3001/suppliers` — Supplier directory
+> - `http://localhost:3001/auth/login` — Login page
+
+### Notas importantes para Lighthouse
+
+1. **Backoffice requiere API:** Las páginas hacen fetch a `/api/...`. Si no hay API corriendo, mostrarán estados de error/carga. Para obtener métricas reales de render, conviene auditar la página de login (`/auth/login`) que no requiere API, y la página de suppliers que tiene un estado de carga manejado.
+2. **Tailwind CDN requiere internet:** El landing depende de un CDN externo. Lighthouse medirá el tiempo de conexión a `cdn.tailwindcss.com`. Auditar en entorno con acceso a internet.
+3. **Mobile vs Desktop:** Hacer ambas. Los selectores responsive (grid-cols-1 → md:grid-cols-3) pueden afectar CLS en mobile.
+
+---
+
+## 8. Puntuaciones Lighthouse (para rellenar)
+
+### 8.1. Landing — Home (`/index.html`)
+
+| Métrica        | Desktop | Mobile |
+| -------------- | ------- | ------ |
+| Performance    | ⬜      | ⬜     |
+| Accessibility  | ⬜      | ⬜     |
+| Best Practices | ⬜      | ⬜     |
+| SEO            | ⬜      | ⬜     |
+
+| Web Vitals | Desktop | Mobile |
+| ---------- | ------- | ------ |
+| TTFB       | ⬜      | ⬜     |
+| LCP        | ⬜      | ⬜     |
+| CLS        | ⬜      | ⬜     |
+| INP        | ⬜      | ⬜     |
+| TBT        | ⬜      | ⬜     |
+| SI         | ⬜      | ⬜     |
+
+### 8.2. Backoffice — Login (`/auth/login`)
+
+| Métrica        | Desktop | Mobile |
+| -------------- | ------- | ------ |
+| Performance    | ⬜      | ⬜     |
+| Accessibility  | ⬜      | ⬜     |
+| Best Practices | ⬜      | ⬜     |
+| SEO            | ⬜      | ⬜     |
+
+| Web Vitals | Desktop | Mobile |
+| ---------- | ------- | ------ |
+| TTFB       | ⬜      | ⬜     |
+| LCP        | ⬜      | ⬜     |
+| CLS        | ⬜      | ⬜     |
+| INP        | ⬜      | ⬜     |
+| TBT        | ⬜      | ⬜     |
+| SI         | ⬜      | ⬜     |
+
+### 8.3. Backoffice — Incidents (`/`)
+
+| Métrica        | Desktop | Mobile |
+| -------------- | ------- | ------ |
+| Performance    | ⬜      | ⬜     |
+| Accessibility  | ⬜      | ⬜     |
+| Best Practices | ⬜      | ⬜     |
+| SEO            | ⬜      | ⬜     |
+
+| Web Vitals | Desktop | Mobile |
+| ---------- | ------- | ------ |
+| TTFB       | ⬜      | ⬜     |
+| LCP        | ⬜      | ⬜     |
+| CLS        | ⬜      | ⬜     |
+| INP        | ⬜      | ⬜     |
+| TBT        | ⬜      | ⬜     |
+| SI         | ⬜      | ⬜     |
+
+### 8.4. Backoffice — Suppliers (`/suppliers`)
+
+| Métrica        | Desktop | Mobile |
+| -------------- | ------- | ------ |
+| Performance    | ⬜      | ⬜     |
+| Accessibility  | ⬜      | ⬜     |
+| Best Practices | ⬜      | ⬜     |
+| SEO            | ⬜      | ⬜     |
+
+| Web Vitals | Desktop | Mobile |
+| ---------- | ------- | ------ |
+| TTFB       | ⬜      | ⬜     |
+| LCP        | ⬜      | ⬜     |
+| CLS        | ⬜      | ⬜     |
+| INP        | ⬜      | ⬜     |
+| TBT        | ⬜      | ⬜     |
+| SI         | ⬜      | ⬜     |
+
+---
+
+> **Próximos pasos:** Ejecuta Lighthouse (Chrome DevTools) en las rutas indicadas y completa las puntuaciones. Luego revisamos juntos el plan de correcciones y empezamos los commits.
