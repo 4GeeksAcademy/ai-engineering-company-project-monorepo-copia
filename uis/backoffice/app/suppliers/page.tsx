@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { API_URL, getAuthHeaders, extractErrorMessage } from "../../services/api";
 
 type Supplier = {
   id: number;
@@ -15,7 +16,6 @@ type Supplier = {
 
 type Country = Supplier["country"];
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 const CATEGORIES = [
   "medical_supplies",
   "laboratory_services",
@@ -32,17 +32,11 @@ const CATEGORIES = [
 const categoryLabel = (category: string) =>
   category.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const getAuthHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
-  const token = localStorage.getItem("access_token");
-  if (!token) return extra;
-  return { ...extra, Authorization: `Bearer ${token}` };
-};
-
 const fetchErrorMessage = (cause: unknown) => {
   if (cause instanceof TypeError) {
     return `No se pudo acceder a ${API_URL}. Comprueba que la API esté activa, que NEXT_PUBLIC_API_URL sea accesible desde el navegador y que CORS esté habilitado.`;
   }
-  return cause instanceof Error ? cause.message : "No se pudo conectar con la API.";
+  return extractErrorMessage(cause, "No se pudo conectar con la API.");
 };
 
 export default function Home() {

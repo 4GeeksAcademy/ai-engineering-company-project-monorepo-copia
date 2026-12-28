@@ -2,8 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+import { API_URL, extractErrorMessage } from "../../../services/api";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -38,7 +37,7 @@ export default function LoginPage() {
       localStorage.setItem("access_token", data.access_token);
       window.location.href = "/";
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo conectar con el servidor.");
+      setError(extractErrorMessage(cause, "No se pudo conectar con el servidor."));
     } finally {
       setIsSubmitting(false);
     }
