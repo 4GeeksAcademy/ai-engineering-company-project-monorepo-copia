@@ -56,14 +56,14 @@
 
 ### 2.1. Problemas de rendimiento
 
-| #   | Problema                                              | Archivo                                                                    | Causa raíz                                                                                                                                                                            | KPI                            |
-| --- | ----------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| P1  | ~~Tailwind CDN bloquea el render~~ ✅ **Corregido**   | Todos los HTML                                                             | ~~`<script>` síncrono bloquea el render~~ Cambiado a `defer` — el script se ejecuta tras el parseo. Añadido `<link rel="preconnect">` para acelerar la conexión.                      | ~~**TTFB / LCP**~~ ✅ Resuelto |
-| P2  | **HTML duplicado EN/ES**                              | `index.html` ↔ `index.es.html`, `application.html` ↔ `application.es.html` | El header y footer completos (navegación, selector de idioma, social links) se repiten textualmente en los 4 archivos. El selector de idioma es otro header duplicado en cada página. | **CLS** (mayor peso de página) |
-| P3  | **Structured data inline pesado**                     | Todos los HTML                                                             | JSON-LD de 6 clínicas en el `<head>` sin lazy-load. Son ~3 KB de datos que bloquean el parseo del HTML.                                                                               | **TTFB**                       |
-| P4  | ~~Sin preconnect a CDN de Tailwind~~ ✅ **Corregido** | Todos los HTML                                                             | ~~No había preconnect~~ Añadido `<link rel="preconnect" href="https://cdn.tailwindcss.com">` en los 4 HTML.                                                                           | ~~**TTFB / LCP**~~ ✅ Resuelto |
-| P5  | **validation.js con `defer` (correcto)**              | `application.html`                                                         | El script se carga con `defer`, lo que es correcto. No bloquea el render.                                                                                                             | ✅ Bueno                       |
-| P6  | **Sin imágenes → sin CLS por imágenes**               | Todos los HTML                                                             | No hay `<img>` tags en ninguna página, por lo que no hay riesgo de layout shift por imágenes sin dimensiones.                                                                         | ✅ Bueno                       |
+| #   | Problema                                              | Archivo                                                                    | Causa raíz                                                                                                                                                                                                                 | KPI                            |
+| --- | ----------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| P1  | ~~Tailwind CDN bloquea el render~~ ✅ **Corregido**   | Todos los HTML                                                             | ~~`<script>` síncrono bloquea el render~~ ~~v1: defer causó FOUC~~ v2 (final): script movido al final del `<body>` + preconnect en `<head>`. Tailwind runtime se ejecuta tras pintar el HTML, sin FOUC ni render-blocking. | ~~**TTFB / LCP**~~ ✅ Resuelto |
+| P2  | **HTML duplicado EN/ES**                              | `index.html` ↔ `index.es.html`, `application.html` ↔ `application.es.html` | El header y footer completos (navegación, selector de idioma, social links) se repiten textualmente en los 4 archivos. El selector de idioma es otro header duplicado en cada página.                                      | **CLS** (mayor peso de página) |
+| P3  | **Structured data inline pesado**                     | Todos los HTML                                                             | JSON-LD de 6 clínicas en el `<head>` sin lazy-load. Son ~3 KB de datos que bloquean el parseo del HTML.                                                                                                                    | **TTFB**                       |
+| P4  | ~~Sin preconnect a CDN de Tailwind~~ ✅ **Corregido** | Todos los HTML                                                             | ~~No había preconnect~~ Añadido `<link rel="preconnect" href="https://cdn.tailwindcss.com">` en los 4 HTML.                                                                                                                | ~~**TTFB / LCP**~~ ✅ Resuelto |
+| P5  | **validation.js con `defer` (correcto)**              | `application.html`                                                         | El script se carga con `defer`, lo que es correcto. No bloquea el render.                                                                                                                                                  | ✅ Bueno                       |
+| P6  | **Sin imágenes → sin CLS por imágenes**               | Todos los HTML                                                             | No hay `<img>` tags en ninguna página, por lo que no hay riesgo de layout shift por imágenes sin dimensiones.                                                                                                              | ✅ Bueno                       |
 
 ### 2.2. Problemas de accesibilidad / buenas prácticas (no-bloqueantes)
 
@@ -101,27 +101,35 @@ Los home EN/ES ya tienen `<title>`, meta description y viewport. No se encontrar
 **Causa raíz:**
 El script de Tailwind CDN se cargaba como `<script src="...">` síncrono en el `<head>`, sin `defer` ni `async`. Esto bloquea el parseo del HTML hasta que el script se descarga, parsea y ejecuta (~1,5 s). Adicionalmente, no había ningún `<link rel="preconnect">` que anticipara la conexión TCP/TLS al CDN.
 
-**Corrección aplicada (en los 4 HTML del landing):**
+**Corrección inicial (v1 — NO, revocada): defer causó FOUC:**
 
 ```html
+<!-- ❌ v1: defer en <head> — NO FUNCIONÓ -->
 <link rel="preconnect" href="https://cdn.tailwindcss.com" />
 <script src="https://cdn.tailwindcss.com" defer></script>
 ```
 
-| Cambio               | Impacto estimado                                                                              |
-| -------------------- | --------------------------------------------------------------------------------------------- |
-| `preconnect` al CDN  | Ahorra ~100–200 ms en handshake TCP+TLS                                                       |
-| `defer` en el script | Elimina el bloqueo de render → el script se ejecuta tras el parseo completo del HTML (~1,2 s) |
-| **Total estimado**   | **~1.200–1.400 ms** recuperados en FCP/LCP                                                    |
+El atributo `defer` retrasa la ejecución del script hasta que el HTML se ha parseado **completamente**, pero Tailwind CDN es un **runtime engine** que escanea el DOM en busca de clases para generar CSS. Con `defer`, el script se ejecuta **después** de que el navegador ya pintó el HTML sin estilos (FOUC — _Flash of Unstyled Content_). La página se veía en crudo, sin clases aplicadas. ❌
 
-**Nota técnica sobre CSS estático vs CDN:**
-Se evaluó migrar a Tailwind CLI para generar un CSS estático purgado. La opción es viable (instalar `tailwindcss`, crear `tailwind.config.js` apuntando a los HTML, añadir `npm run build`), pero requiere:
+**Corrección final (v2 — aplicada): script al final del `<body>`, sin `defer`:**
 
-- Añadir tooling (Node devDependency, build step)
-- Mantener content paths sincronizados si se añaden páginas
-- Romper la naturaleza "zero build" del landing
+```html
+<!-- ✅ v2: <head> solo preconnect -->
+<link rel="preconnect" href="https://cdn.tailwindcss.com" />
 
-Se descartó para este sprint por el riesgo de añadir complejidad de tooling a un proyecto que deliberadamente no tiene build step. La solución híbrida (preconnect + defer) elimina el cuello de botella sin reestructurar la arquitectura. **Para una solución permanente, migrar a Tailwind CLI + CSS purgado en un futuro sprint.**
+<!-- ⏬ al final del <body>, justo antes de </body>, sin defer -->
+<script src="https://cdn.tailwindcss.com"></script>
+```
+
+| Cambio                       | Impacto estimado                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preconnect` al CDN          | Ahorra ~100–200 ms en handshake TCP+TLS                                                                                                                   |
+| Script al final del `<body>` | Elimina el bloqueo de render: el script se carga y ejecuta **tras** pintar el HTML. Tailwind escanea el DOM ya renderizado y aplica los estilos sin FOUC. |
+| **Total estimado**           | **~1.200–1.400 ms** recuperados en LCP                                                                                                                    |
+
+**Lección aprendida:** `defer` es adecuado para scripts que no modifican el DOM visual (analytics, validación), pero **no** para un engine de CSS runtime como Tailwind CDN, que necesita ejecutarse sincrónicamente después de que el DOM existe pero sin bloquear el render inicial. La posición al final del `<body>` logra exactamente eso: el parseo del HTML no se bloquea y el script se ejecuta inmediatamente después.
+
+> **🧾 Resumen corrección 2b:** El `defer` en el `<head>` causó FOUC (página sin estilos). Se revocó. La solución final es mantener `preconnect` en `<head>` y mover el script de Tailwind al final del `<body>` sin `defer`. Esto elimina el render-blocking sin los efectos secundarios del `defer`.
 
 ---
 
