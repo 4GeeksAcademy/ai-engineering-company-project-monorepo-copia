@@ -56,14 +56,14 @@
 
 ### 2.1. Problemas de rendimiento
 
-| #   | Problema                                 | Archivo                                                                    | Causa raíz                                                                                                                                                                            | KPI                            |
-| --- | ---------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| P1  | **Tailwind CDN bloquea el render**       | Todos los HTML                                                             | `<script src="https://cdn.tailwindcss.com"></script>` en `<head>` es un script síncrono que bloquea el parseo y renderizado. Descarga ~3MB de CSS interpretado en runtime.            | **TTFB / LCP**                 |
-| P2  | **HTML duplicado EN/ES**                 | `index.html` ↔ `index.es.html`, `application.html` ↔ `application.es.html` | El header y footer completos (navegación, selector de idioma, social links) se repiten textualmente en los 4 archivos. El selector de idioma es otro header duplicado en cada página. | **CLS** (mayor peso de página) |
-| P3  | **Structured data inline pesado**        | Todos los HTML                                                             | JSON-LD de 6 clínicas en el `<head>` sin lazy-load. Son ~3 KB de datos que bloquean el parseo del HTML.                                                                               | **TTFB**                       |
-| P4  | **Sin preconnect a CDN de Tailwind**     | Todos los HTML                                                             | No hay `<link rel="preconnect" href="https://cdn.tailwindcss.com">` ni `<link rel="preload">` para acelerar la conexión.                                                              | **TTFB / LCP**                 |
-| P5  | **validation.js con `defer` (correcto)** | `application.html`                                                         | El script se carga con `defer`, lo que es correcto. No bloquea el render.                                                                                                             | ✅ Bueno                       |
-| P6  | **Sin imágenes → sin CLS por imágenes**  | Todos los HTML                                                             | No hay `<img>` tags en ninguna página, por lo que no hay riesgo de layout shift por imágenes sin dimensiones.                                                                         | ✅ Bueno                       |
+| #   | Problema                                              | Archivo                                                                    | Causa raíz                                                                                                                                                                            | KPI                            |
+| --- | ----------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| P1  | ~~Tailwind CDN bloquea el render~~ ✅ **Corregido**   | Todos los HTML                                                             | ~~`<script>` síncrono bloquea el render~~ Cambiado a `defer` — el script se ejecuta tras el parseo. Añadido `<link rel="preconnect">` para acelerar la conexión.                      | ~~**TTFB / LCP**~~ ✅ Resuelto |
+| P2  | **HTML duplicado EN/ES**                              | `index.html` ↔ `index.es.html`, `application.html` ↔ `application.es.html` | El header y footer completos (navegación, selector de idioma, social links) se repiten textualmente en los 4 archivos. El selector de idioma es otro header duplicado en cada página. | **CLS** (mayor peso de página) |
+| P3  | **Structured data inline pesado**                     | Todos los HTML                                                             | JSON-LD de 6 clínicas en el `<head>` sin lazy-load. Son ~3 KB de datos que bloquean el parseo del HTML.                                                                               | **TTFB**                       |
+| P4  | ~~Sin preconnect a CDN de Tailwind~~ ✅ **Corregido** | Todos los HTML                                                             | ~~No había preconnect~~ Añadido `<link rel="preconnect" href="https://cdn.tailwindcss.com">` en los 4 HTML.                                                                           | ~~**TTFB / LCP**~~ ✅ Resuelto |
+| P5  | **validation.js con `defer` (correcto)**              | `application.html`                                                         | El script se carga con `defer`, lo que es correcto. No bloquea el render.                                                                                                             | ✅ Bueno                       |
+| P6  | **Sin imágenes → sin CLS por imágenes**               | Todos los HTML                                                             | No hay `<img>` tags en ninguna página, por lo que no hay riesgo de layout shift por imágenes sin dimensiones.                                                                         | ✅ Bueno                       |
 
 ### 2.2. Problemas de accesibilidad / buenas prácticas (no-bloqueantes)
 
@@ -88,6 +88,40 @@ La puntuación SEO de referencia reportada para el landing es **60** en desktop 
 Los home EN/ES ya tienen `<title>`, meta description y viewport. No se encontraron etiquetas `<img>` en ninguna página, por lo que no hay atributos `alt` que corregir. El código por sí solo no permite atribuir toda la puntuación 60 a un único hallazgo; debe repetirse Lighthouse en el despliegue después de publicar estos archivos.
 
 > **🧾 Resumen SEO (corrección 1b):** El único hallazgo no resuelto de la auditoría —"Page is blocked from indexing"— es un falso positivo causado por el proxy de GitHub Codespaces. El `x-robots-tag` no se genera en nuestro código ni aparece sirviendo desde localhost. No se modifica el código de la landing. Issue cerrado como **entorno, no aplica en producción**.
+
+### 2.4. Tailwind CDN render-blocking — corrección (P1 + P4)
+
+**Problema (Lighthouse desktop, producción):**
+
+- _Render-blocking requests:_ ahorro estimado **1.200 ms**
+- `cdn.tailwindcss.com`: **123,8 KiB**, **1.520 ms** bloqueando el render
+- _"No origins were preconnected"_
+- FCP/LCP: **2,4 s** | TBT: **320 ms** | CLS: **0**
+
+**Causa raíz:**
+El script de Tailwind CDN se cargaba como `<script src="...">` síncrono en el `<head>`, sin `defer` ni `async`. Esto bloquea el parseo del HTML hasta que el script se descarga, parsea y ejecuta (~1,5 s). Adicionalmente, no había ningún `<link rel="preconnect">` que anticipara la conexión TCP/TLS al CDN.
+
+**Corrección aplicada (en los 4 HTML del landing):**
+
+```html
+<link rel="preconnect" href="https://cdn.tailwindcss.com" />
+<script src="https://cdn.tailwindcss.com" defer></script>
+```
+
+| Cambio               | Impacto estimado                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `preconnect` al CDN  | Ahorra ~100–200 ms en handshake TCP+TLS                                                       |
+| `defer` en el script | Elimina el bloqueo de render → el script se ejecuta tras el parseo completo del HTML (~1,2 s) |
+| **Total estimado**   | **~1.200–1.400 ms** recuperados en FCP/LCP                                                    |
+
+**Nota técnica sobre CSS estático vs CDN:**
+Se evaluó migrar a Tailwind CLI para generar un CSS estático purgado. La opción es viable (instalar `tailwindcss`, crear `tailwind.config.js` apuntando a los HTML, añadir `npm run build`), pero requiere:
+
+- Añadir tooling (Node devDependency, build step)
+- Mantener content paths sincronizados si se añaden páginas
+- Romper la naturaleza "zero build" del landing
+
+Se descartó para este sprint por el riesgo de añadir complejidad de tooling a un proyecto que deliberadamente no tiene build step. La solución híbrida (preconnect + defer) elimina el cuello de botella sin reestructurar la arquitectura. **Para una solución permanente, migrar a Tailwind CLI + CSS purgado en un futuro sprint.**
 
 ---
 
@@ -282,16 +316,16 @@ O simplemente un script compartido que genere el header desde JS manteniendo la 
 
 Priorización por impacto en KPI: **TTFB → LCP → CLS → INP → Performance Score**
 
-| Prioridad | ID  | Problema                                             | KPI Impactado         | Esfuerzo | Impacto            |
-| --------- | --- | ---------------------------------------------------- | --------------------- | -------- | ------------------ |
-| 1         | P1  | Tailwind CDN bloquea el render (Landing)             | **TTFB / LCP**        | 🔴 Medio | 🟢 Alto            |
-| 2         | P7  | `"use client"` en todas las páginas (Backoffice)     | **LCP / INP**         | 🔴 Medio | 🟢 Alto            |
-| 3         | P4  | Falta preconnect a CDN de Tailwind (Landing)         | **TTFB / LCP**        | 🟢 Bajo  | 🟡 Medio           |
-| 4         | P8  | Sin `next/font` ni `font-display: swap` (Backoffice) | **CLS / LCP**         | 🟢 Bajo  | 🟡 Medio           |
-| 5         | P12 | Sin lazy-loading de componentes (Backoffice)         | **LCP**               | 🟡 Medio | 🟡 Medio           |
-| 6         | P9  | CSS monolítico sin modularizar (Backoffice)          | **LCP**               | 🔴 Alto  | 🟡 Medio           |
-| 7         | P2  | HTML duplicado EN/ES (Landing)                       | **TTFB / CLS**        | 🔴 Medio | 🟢 Alto (refactor) |
-| 8         | P10 | `localStorage` directo en componentes (Backoffice)   | **INP / hidratación** | 🟢 Bajo  | 🟡 Medio           |
+| Prioridad | ID  | Problema                                             | KPI Impactado         | Esfuerzo | Impacto            | Estado          |
+| --------- | --- | ---------------------------------------------------- | --------------------- | -------- | ------------------ | --------------- |
+| 1         | P1  | Tailwind CDN bloquea el render (Landing)             | **TTFB / LCP**        | 🔴 Medio | 🟢 Alto            | ✅ **Resuelto** |
+| 2         | P7  | `"use client"` en todas las páginas (Backoffice)     | **LCP / INP**         | 🔴 Medio | 🟢 Alto            | ⬜ Pendiente    |
+| 3         | P4  | Falta preconnect a CDN de Tailwind (Landing)         | **TTFB / LCP**        | 🟢 Bajo  | 🟡 Medio           | ✅ **Resuelto** |
+| 4         | P8  | Sin `next/font` ni `font-display: swap` (Backoffice) | **CLS / LCP**         | 🟢 Bajo  | 🟡 Medio           | ⬜ Pendiente    |
+| 5         | P12 | Sin lazy-loading de componentes (Backoffice)         | **LCP**               | 🟡 Medio | 🟡 Medio           | ⬜ Pendiente    |
+| 6         | P9  | CSS monolítico sin modularizar (Backoffice)          | **LCP**               | 🔴 Alto  | 🟡 Medio           | ⬜ Pendiente    |
+| 7         | P2  | HTML duplicado EN/ES (Landing)                       | **TTFB / CLS**        | 🔴 Medio | 🟢 Alto (refactor) | ⬜ Pendiente    |
+| 8         | P10 | `localStorage` directo en componentes (Backoffice)   | **INP / hidratación** | 🟢 Bajo  | 🟡 Medio           | ⬜ Pendiente    |
 
 ---
 
@@ -299,18 +333,17 @@ Priorización por impacto en KPI: **TTFB → LCP → CLS → INP → Performance
 
 Un problema por commit, ordenados por prioridad.
 
-| Commit | Problema | Acción                                                                                                                                                                                                 | Archivos afectados                                                                                                                          |
-| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1**  | P4       | Añadir `<link rel="preconnect">` a `cdn.tailwindcss.com` en los 4 HTML del landing                                                                                                                     | `index.html`, `index.es.html`, `application.html`, `application.es.html`                                                                    |
-| **2**  | P1       | Migrar Tailwind CDN de síncrono a carga diferida: cambiar `src` por `data-src` y cargar con JS post-render, o mover `<script>` al final del `<body>`. Evaluar si se puede reducir a una build purgada. | `index.html`, `index.es.html`, `application.html`, `application.es.html`, `validation.js`                                                   |
-| **3**  | P8       | Configurar `next/font` con `font-display: swap` y preconnect para las tipografías del backoffice                                                                                                       | `layout.tsx`, `next.config.ts`                                                                                                              |
-| **4**  | P7       | Convertir páginas elegibles (incidents, suppliers) a Server Components. Mover la lógica cliente a componentes hijos con `"use client"` aislados.                                                       | `page.tsx`, `suppliers/page.tsx`                                                                                                            |
-| **5**  | P10      | Extraer `getAuthHeaders()` y `extractErrorMessage()` a `hooks/useApiFetch.ts`. Refactorizar `suppliers/page.tsx` y auth pages.                                                                         | `hooks/useApiFetch.ts` (nuevo), `suppliers/page.tsx`, auth pages                                                                            |
-| **6**  | DRY-1    | Crear `components/auth/AuthCard.tsx` y refactorizar las 4 páginas de auth.                                                                                                                             | `components/auth/AuthCard.tsx` (nuevo), `login/page.tsx`, `forgot-password/page.tsx`, `change-password/page.tsx`, `reset-password/page.tsx` |
-| **7**  | DRY-3    | Crear `hooks/usePasswordValidation.ts` y aplicar en change-password + reset-password.                                                                                                                  | `hooks/usePasswordValidation.ts` (nuevo), `change-password/page.tsx`, `reset-password/page.tsx`                                             |
-| **8**  | P12      | Implementar `next/dynamic` para diferir secciones de la página de incidencias (tabla de breakdown, métricas de satisfacción).                                                                          | `page.tsx`                                                                                                                                  |
-| **9**  | P9       | Modularizar `globals.css` en CSS modules por componente/sección (auth, suppliers, incidents).                                                                                                          | `globals.css`, nuevos `.module.css`                                                                                                         |
-| **10** | P2       | Extraer header y footer del landing a un partial reutilizable o Web Component compartido.                                                                                                              | `index.html`, `index.es.html`, `application.html`, `application.es.html`                                                                    |
+| Commit | Problema | Acción                                                                                                                                                                                              | Archivos afectados                                                                                                                          |
+| ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1**  | P4 + P1  | ✅ ~~Commit~~ **Hecho.** Añadido `<link rel="preconnect">` + `defer` al script de Tailwind CDN en los 4 HTML del landing. Se unifican P4 y P1 por ser el mismo archivo y corrección complementaria. | `index.html`, `index.es.html`, `application.html`, `application.es.html`                                                                    |
+| **2**  | P8       | Configurar `next/font` con `font-display: swap` y preconnect para las tipografías del backoffice                                                                                                    | `layout.tsx`, `next.config.ts`                                                                                                              |
+| **3**  | P7       | Convertir páginas elegibles (incidents, suppliers) a Server Components. Mover la lógica cliente a componentes hijos con `"use client"` aislados.                                                    | `page.tsx`, `suppliers/page.tsx`                                                                                                            |
+| **5**  | P10      | Extraer `getAuthHeaders()` y `extractErrorMessage()` a `hooks/useApiFetch.ts`. Refactorizar `suppliers/page.tsx` y auth pages.                                                                      | `hooks/useApiFetch.ts` (nuevo), `suppliers/page.tsx`, auth pages                                                                            |
+| **6**  | DRY-1    | Crear `components/auth/AuthCard.tsx` y refactorizar las 4 páginas de auth.                                                                                                                          | `components/auth/AuthCard.tsx` (nuevo), `login/page.tsx`, `forgot-password/page.tsx`, `change-password/page.tsx`, `reset-password/page.tsx` |
+| **7**  | DRY-3    | Crear `hooks/usePasswordValidation.ts` y aplicar en change-password + reset-password.                                                                                                               | `hooks/usePasswordValidation.ts` (nuevo), `change-password/page.tsx`, `reset-password/page.tsx`                                             |
+| **8**  | P12      | Implementar `next/dynamic` para diferir secciones de la página de incidencias (tabla de breakdown, métricas de satisfacción).                                                                       | `page.tsx`                                                                                                                                  |
+| **9**  | P9       | Modularizar `globals.css` en CSS modules por componente/sección (auth, suppliers, incidents).                                                                                                       | `globals.css`, nuevos `.module.css`                                                                                                         |
+| **10** | P2       | Extraer header y footer del landing a un partial reutilizable o Web Component compartido.                                                                                                           | `index.html`, `index.es.html`, `application.html`, `application.es.html`                                                                    |
 
 ---
 
