@@ -2,8 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+import { API_URL, extractErrorMessage } from "../../../services/api";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -32,7 +31,7 @@ export default function ForgotPasswordPage() {
 
       setSent(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo conectar con el servidor.");
+      setError(extractErrorMessage(cause, "No se pudo conectar con el servidor."));
     } finally {
       setIsSubmitting(false);
     }
