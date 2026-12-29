@@ -1,7 +1,10 @@
 import logging
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from init_db import initialize_database
 from app.auth.router import router as auth_router
@@ -13,6 +16,18 @@ from app.incidents.router import router as incidents_router
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="HealthCore Supplier Directory API")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": [
+            {key: error[key] for key in ("type", "loc", "msg")}
+            for error in exc.errors()
+        ]},
+    )
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -34,7 +49,11 @@ def initialize_database_on_startup():
     initialize_database()
 
 
-@app.get("/")
+class HealthResponse(BaseModel):
+    message: str
+
+
+@app.get("/", response_model=HealthResponse)
 def root():
     return {"message": "API de Proveedores HealthCore funcionando"}
 

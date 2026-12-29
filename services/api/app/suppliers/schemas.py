@@ -1,6 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from typing import List, Optional, Literal
-from datetime import datetime
 
 VALID_CATEGORIES = [
     "medical_supplies", "laboratory_services", "pharmaceutical",
@@ -44,7 +43,17 @@ class SupplierCreate(SupplierBase):
 
 class SupplierResponse(SupplierBase):
     id: int
-    updated_at: datetime
+
+
+class SupplierSummary(BaseModel):
+    id: int
+    name: str
+    country: Literal["USA", "UK"]
+    categories: List[str]
+    monthly_rate: float
+    currency: Literal["USD", "GBP"]
+    status: Literal["active", "suspended"]
+    compliance_agreement: Optional[Literal["BAA", "DPA", "both"]] = None
 
 
 class RateUpdate(BaseModel):

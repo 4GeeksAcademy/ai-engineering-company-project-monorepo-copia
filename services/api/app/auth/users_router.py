@@ -2,7 +2,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.auth.schemas import UserCreate, UserResponse, UserRole, UserUpdate
+from app.auth.schemas import UserCreate, UserResponse, UserRole, UserSummary, UserUpdate
 from app.core.security import get_current_user
 from app.auth import users as user_service
 
@@ -15,12 +15,12 @@ def _ensure_self_or_admin(target_user_id: int, current_user: dict[str, Any]) -> 
                             detail="No autorizado para acceder a este usuario")
 
 
-@router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=UserSummary, status_code=status.HTTP_201_CREATED)
 def register_user(user_data: UserCreate):
     return user_service.create_user(user_data)
 
 
-@router.get("", response_model=list[UserResponse])
+@router.get("", response_model=list[UserSummary])
 def list_users(current_user: dict[str, Any] = Depends(get_current_user)):
     if current_user.get("role") != UserRole.admin.value:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
