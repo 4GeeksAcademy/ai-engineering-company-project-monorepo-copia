@@ -39,6 +39,10 @@ class ForgotPasswordResponse(BaseModel):
     message: str = "Si el email existe, recibirás un enlace de recuperación"
 
 
+class PasswordChangedResponse(BaseModel):
+    message: str
+
+
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
@@ -75,7 +79,7 @@ def get_me(current_user: dict = Depends(get_current_user)):
     )
 
 
-@router.post("/forgot-password", status_code=status.HTTP_200_OK)
+@router.post("/forgot-password", response_model=ForgotPasswordResponse, status_code=status.HTTP_200_OK)
 def forgot_password(body: ForgotPasswordRequest) -> ForgotPasswordResponse:
     """Solicita un enlace de reseteo de contraseña. Siempre responde 200 por seguridad."""
     from app.auth.users import get_user_by_email
@@ -94,7 +98,7 @@ def forgot_password(body: ForgotPasswordRequest) -> ForgotPasswordResponse:
     return ForgotPasswordResponse()
 
 
-@router.post("/reset-password", status_code=status.HTTP_200_OK)
+@router.post("/reset-password", response_model=PasswordChangedResponse, status_code=status.HTTP_200_OK)
 def reset_password(body: ResetPasswordRequest) -> dict:
     """Cambia la contraseña con un token de un solo uso recibido por email."""
     user_id = verify_password_reset_token(body.token)
@@ -115,7 +119,7 @@ def reset_password(body: ResetPasswordRequest) -> dict:
     return {"message": "Contraseña actualizada correctamente"}
 
 
-@router.post("/change-password", status_code=status.HTTP_200_OK)
+@router.post("/change-password", response_model=PasswordChangedResponse, status_code=status.HTTP_200_OK)
 def change_password(body: ChangePasswordRequest, current_user: dict = Depends(get_current_user)) -> dict:
     """Cambia la contraseña estando autenticado. Requiere la contraseña actual."""
     if not verify_password(body.current_password, current_user["hashed_password"]):

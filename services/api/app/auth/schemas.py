@@ -34,9 +34,14 @@ class UserUpdate(BaseModel):
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
 
 
+class UserSummary(BaseModel):
+    id: int
+    full_name: str
+    role: UserRole
+
+
 class UserResponse(UserBase):
     id: int
-    created_at: datetime
 
 
 class ProfileBase(BaseModel):
