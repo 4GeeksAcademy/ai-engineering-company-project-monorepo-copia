@@ -4,13 +4,14 @@ from fastapi.responses import Response
 from app.core.audit import audit
 from app.core.security import get_current_user
 from app.incidents.analysis import AnalysisResult, CSVAnalysisError, analyze_csv
+from app.incidents.schemas import AnalysisResponse
 
 
 router = APIRouter(prefix="/api/incidents", tags=["incidents"])
 latest_result: AnalysisResult | None = None
 
 
-@router.post("/analyze")
+@router.post("/analyze", response_model=AnalysisResponse)
 async def analyze_incidents(
     request: Request,
     file: UploadFile | None = File(None),
@@ -44,7 +45,7 @@ async def analyze_incidents(
     return result.to_dict()
 
 
-@router.get("/results/export")
+@router.get("/results/export", response_model=None, response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}, "description": "Resultados agregados en CSV"}})
 def export_results(
     request: Request,
     current: dict = Depends(get_current_user),

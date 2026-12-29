@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Optional
 from app.core.database import suppliers_table
-from app.suppliers.schemas import SupplierCreate, SupplierResponse, RateUpdate, StatusUpdate
+from app.suppliers.schemas import SupplierCreate, SupplierResponse, SupplierSummary, RateUpdate, StatusUpdate
 from app.core.security import get_current_user
 from app.suppliers.service import create_supplier, list_suppliers, get_supplier, update_supplier, delete_supplier
 from datetime import datetime
@@ -16,7 +16,7 @@ def create_supplier_endpoint(supplier: SupplierCreate, current_user: dict = Depe
     return create_supplier(doc)
 
 
-@router.get("", response_model=List[SupplierResponse])
+@router.get("", response_model=List[SupplierSummary])
 def get_suppliers_endpoint(
     country: Optional[str] = None,
     category: Optional[str] = None,
@@ -55,7 +55,7 @@ def patch_supplier(supplier_id: int, field: str, body: RateUpdate | StatusUpdate
     return result
 
 
-@router.delete("/{supplier_id}", status_code=204)
+@router.delete("/{supplier_id}", response_model=None, status_code=204)
 def delete_supplier_endpoint(supplier_id: int, current_user: dict = Depends(get_current_user)):
     if not delete_supplier(supplier_id):
         raise HTTPException(status_code=404, detail="Proveedor no encontrado")
